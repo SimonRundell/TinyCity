@@ -30,8 +30,9 @@ export default function HUD({ snap, onSpeed, onOpenSettings, onOpenHelp }) {
         </span>
       </div>
       <div className="hud-top__group">
-        <span className="hud-stat">
-          {snap.tierName} · Day {snap.day} · {snap.weekDayName}
+        <span className="hud-stat" title="Week number matches the Accounts screen's weekly history">
+          {snap.playerName ? `${snap.playerName} · ` : ''}
+          {snap.tierName} · Week {snap.weekNumber} · Day {snap.day} · {snap.weekDayName}
         </span>
       </div>
       <div className="hud-top__group">

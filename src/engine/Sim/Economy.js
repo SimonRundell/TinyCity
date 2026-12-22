@@ -16,6 +16,9 @@ import { nearestRoadToBuilding } from './Pathfinding.js';
 export const RENT_LEVEL_MIN = 0.5;
 export const RENT_LEVEL_MAX = 3;
 
+/** Unpaid, due rent loses this fraction of its value per full game-day it sits uncollected. */
+export const RENT_DECAY_RATE = 0.75;
+
 /** Chebyshev tile distance between two building roots (good enough for radius checks). */
 function tileDistance(a, b) {
   return Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
@@ -159,20 +162,41 @@ export function accrueDailyRent(world, tenantSystem) {
 }
 
 /**
- * Ages rent that is already due but not yet collected by one day: it loses
- * 25 percent of its value, and after three days the tenant is in arrears.
- * Call before markRentDue so rent that falls due today is not aged today.
+ * Marks rent that is already due but not yet collected as one day later:
+ * after three days the tenant is in arrears. Value erosion itself happens
+ * continuously via decayUnpaidRentContinuous, not here, so the player can
+ * see the loss happening rather than it jumping all at once at the day
+ * boundary. Call before markRentDue so rent that falls due today isn't
+ * counted late today.
  * @param {import('./Tenants.js').TenantSystem} tenantSystem
  */
 export function ageUnpaidRent(tenantSystem) {
   for (const tenant of tenantSystem.tenants.values()) {
     if (!tenant.rentDue) continue;
     tenant.lateDays += 1;
-    tenant.rentOwed *= 0.75;
     if (tenant.lateDays >= 3) {
       tenant.inArrears = true;
       tenant.arrearsDays += 1;
     }
+  }
+}
+
+/**
+ * Smoothly erodes due-but-unpaid rent in proportion to however much of a
+ * game-day just passed, instead of taking a 25 percent bite all at once at
+ * the day boundary. Call every frame with the fraction of a day that frame
+ * covers; compounded over a full day it works out to the same RENT_DECAY_RATE
+ * multiplier the old once-a-day jump applied, just spread out so it's
+ * visible as it happens. Only tenants already at least a day late erode —
+ * a tenant's first due day is a grace day, same as before.
+ * @param {import('./Tenants.js').TenantSystem} tenantSystem
+ * @param {number} dayFraction fraction of a full game-day elapsed this step (e.g. dt scaled to days)
+ */
+export function decayUnpaidRentContinuous(tenantSystem, dayFraction) {
+  if (dayFraction <= 0) return;
+  const factor = RENT_DECAY_RATE ** dayFraction;
+  for (const tenant of tenantSystem.tenants.values()) {
+    if (tenant.rentDue && tenant.lateDays >= 1) tenant.rentOwed *= factor;
   }
 }
 
@@ -319,10 +343,14 @@ export function computeCapacityDemand(world, tenantSystem) {
   let waterDemand = 0;
   let powerSupply = 0;
   let waterSupply = 0;
+  let underoccupiedHomes = 0;
 
   for (const b of world.buildings.values()) {
     const def = buildingsById[b.buildingId];
-    if (def.category === 'housing') housingCapacity += def.capacity;
+    if (def.category === 'housing') {
+      housingCapacity += def.capacity;
+      if (b.tenantIds.length < def.capacity) underoccupiedHomes += 1;
+    }
     if (def.category === 'jobs' || def.category === 'utility') jobCapacity += def.capacity;
     if (def.power > 0) powerDemand += def.power;
     if (def.water > 0) waterDemand += def.water;
@@ -337,8 +365,11 @@ export function computeCapacityDemand(world, tenantSystem) {
   return {
     housingCapacity,
     housingOccupied: tenants.length,
+    underoccupiedHomes,
     jobCapacity,
     jobOccupied,
+    jobVacancies: Math.max(0, jobCapacity - jobOccupied),
+    unemployedTenants: tenants.length - jobOccupied,
     avgHappiness,
     powerSupply,
     powerDemand,

@@ -13,9 +13,11 @@ import { sound } from './engine/audio/Sound.js';
 import { pickTileFromEvent } from './engine/input/Picker.js';
 import { TOOLS, roadLineCells, buildFootprintGhost, buildBuildingGhost } from './engine/input/Tools.js';
 import { buildingsById } from './data/buildings.js';
-import { exportSaveToFile, importSaveFromFile } from './engine/save/Save.js';
+import { exportSaveToFile, importSaveFromFile, hasSave } from './engine/save/Save.js';
 import { useGameSnapshot } from './ui/useGameSnapshot.js';
 
+import SplashScreen from './ui/SplashScreen.jsx';
+import StartMenuDialog from './ui/StartMenuDialog.jsx';
 import HUD from './ui/HUD.jsx';
 import Toolbar from './ui/Toolbar.jsx';
 import BuildTray from './ui/BuildTray.jsx';
@@ -38,11 +40,46 @@ const GAME_CONFIG = __GAME_CONFIG__;
 export default function App() {
   const [game] = useState(() => {
     const g = new Game(GAME_CONFIG);
-    g.loadFromSlot('main');
+    g.setSpeed(0); // stay paused behind the splash/start menu until the player actually starts
     if (GAME_CONFIG.debug) window.__tinyCityGame = g;
     return g;
   });
   const snap = useGameSnapshot(game);
+
+  // 'splash' -> 'menu' -> 'playing'; Escape from gameplay goes back to 'menu'.
+  const [screen, setScreen] = useState('splash');
+  const [everPlayed, setEverPlayed] = useState(false);
+  const screenRef = useRef(screen);
+  useEffect(() => {
+    screenRef.current = screen;
+  }, [screen]);
+
+  const handleNewGame = useCallback(
+    (name) => {
+      const hasProgress = game.world.buildings.size > 0;
+      if (hasProgress && !window.confirm('Start a new game? This replaces your current city.')) return;
+      game.reset();
+      game.playerName = name;
+      game.setSpeed(1);
+      game.notify();
+      setEverPlayed(true);
+      setScreen('playing');
+    },
+    [game],
+  );
+
+  const handleLoadGame = useCallback(() => {
+    if (!game.loadFromSlot('main')) return;
+    game.setSpeed(1);
+    setEverPlayed(true);
+    setScreen('playing');
+  }, [game]);
+
+  const handleReturnToMenu = useCallback(() => {
+    game.save('main');
+    game.setSpeed(0);
+    setScreen('menu');
+  }, [game]);
 
   const containerRef = useRef(null);
   const rendererRef = useRef(null);
@@ -141,9 +178,11 @@ export default function App() {
     }, 100);
 
     const autosaveMs = (game.config.autosaveSeconds || 30) * 1000;
-    const autosaveInterval = setInterval(() => game.save('main'), autosaveMs);
+    const autosaveInterval = setInterval(() => {
+      if (screenRef.current === 'playing') game.save('main');
+    }, autosaveMs);
     const onHide = () => {
-      if (document.visibilityState === 'hidden') game.save('main');
+      if (document.visibilityState === 'hidden' && screenRef.current === 'playing') game.save('main');
     };
     document.addEventListener('visibilitychange', onHide);
 
@@ -311,6 +350,7 @@ export default function App() {
 
   useEffect(() => {
     const onKeyDown = (e) => {
+      if (screen !== 'playing') return;
       sound.start();
       const rig = rendererRef.current?.cameraRig;
       switch (e.key) {
@@ -348,14 +388,24 @@ export default function App() {
         case 'E':
           rig?.snapRotate(1);
           break;
-        case 'Escape':
+        case 'Escape': {
+          // First press closes any open panel/dialog and resets the tool;
+          // a second press, once there's nothing left to close, backs all
+          // the way out to the start menu.
+          const anythingToClose =
+            showSettings || showHelp || showRentManager || showAccounts || !!inspectBuildingId || activeTool !== TOOLS.INSPECT || !!dragRef.current;
           setActiveTool(TOOLS.INSPECT);
           setSelectedBuildingId(null);
           setInspectBuildingId(null);
           setShowSettings(false);
           setShowHelp(false);
+          setShowRentManager(false);
+          setShowAccounts(false);
           rendererRef.current?.setGhost(null);
+          dragRef.current = null;
+          if (!anythingToClose) handleReturnToMenu();
           break;
+        }
         case '?':
           setShowHelp((v) => !v);
           break;
@@ -387,7 +437,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [game, handleUndo, handleCollectAll]);
+  }, [game, handleUndo, handleCollectAll, handleReturnToMenu, screen, showSettings, showHelp, showRentManager, showAccounts, inspectBuildingId, activeTool]);
 
   // ---- Derived data for panels --------------------------------------
 
@@ -406,6 +456,20 @@ export default function App() {
         onContextMenu={handleContextMenu}
       />
 
+      {screen === 'splash' && <SplashScreen onContinue={() => setScreen('menu')} />}
+
+      {screen === 'menu' && (
+        <StartMenuDialog
+          initialName={game.playerName || ''}
+          hasSave={hasSave('main')}
+          resuming={everPlayed}
+          onNewGame={handleNewGame}
+          onLoadGame={handleLoadGame}
+        />
+      )}
+
+      {screen === 'playing' && (
+        <>
       <HUD snap={snap} onSpeed={(s) => game.setSpeed(s)} onOpenSettings={() => setShowSettings(true)} onOpenHelp={() => setShowHelp(true)} />
 
       <Toolbar
@@ -424,6 +488,8 @@ export default function App() {
         onUndo={handleUndo}
         dueCount={snap.coinBubbles.length}
         dueTotal={snap.coinBubbles.reduce((sum, b) => sum + b.amount, 0)}
+        dueArrears={snap.coinBubbles.some((b) => b.arrears)}
+        dueLate={snap.coinBubbles.some((b) => b.late)}
         onCollectAll={handleCollectAll}
         onOpenRentManager={() => setShowRentManager(true)}
         onOpenAccounts={() => setShowAccounts(true)}
@@ -503,6 +569,7 @@ export default function App() {
           onClose={() => setShowAccounts(false)}
           onTakeLoan={(packageId) => game.takeLoan(packageId)}
           onRepayLoanInFull={() => game.repayLoanInFull()}
+          onEvictTenant={(tenantId) => game.evictTenant(tenantId)}
         />
       )}
 
@@ -557,6 +624,8 @@ export default function App() {
             game.notify();
           }}
         />
+      )}
+        </>
       )}
     </div>
   );

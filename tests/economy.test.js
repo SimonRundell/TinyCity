@@ -8,6 +8,7 @@ import {
   recomputeUtilities,
   accrueDailyRent,
   ageUnpaidRent,
+  decayUnpaidRentContinuous,
   markRentDue,
   collectTenantRent,
   weeklyUpkeep,
@@ -236,14 +237,14 @@ describe('rent cycle', () => {
     expect(a.rentDue).toBe(false);
   });
 
-  it('ages unpaid rent down by 25% a day and flags arrears after three days', () => {
+  it('counts days late and flags arrears after three days, without touching the balance itself', () => {
     const tenants = new TenantSystem();
     const t = tenants.createTenant('b1');
     t.rentDue = true;
     t.rentOwed = 100;
 
     ageUnpaidRent(tenants);
-    expect(t.rentOwed).toBeCloseTo(75);
+    expect(t.rentOwed).toBe(100);
     expect(t.lateDays).toBe(1);
     expect(t.inArrears).toBe(false);
 
@@ -254,7 +255,7 @@ describe('rent cycle', () => {
     expect(t.arrearsDays).toBe(1);
   });
 
-  it('leaves rent untouched for tenants who are not currently due', () => {
+  it('leaves lateDays untouched for tenants who are not currently due', () => {
     const tenants = new TenantSystem();
     const t = tenants.createTenant('b1');
     t.rentDue = false;
@@ -262,6 +263,39 @@ describe('rent cycle', () => {
     ageUnpaidRent(tenants);
     expect(t.rentOwed).toBe(50);
     expect(t.lateDays).toBe(0);
+  });
+
+  it('decayUnpaidRentContinuous erodes a full day to the same 25% loss as the old one-shot jump, spread across smaller steps', () => {
+    const tenants = new TenantSystem();
+    const t = tenants.createTenant('b1');
+    t.rentDue = true;
+    t.rentOwed = 100;
+    t.lateDays = 1; // already a day late, so it's eligible to erode
+
+    // Ten equal steps covering one full day should compound to the same
+    // result as a single day-sized step, within floating-point tolerance.
+    for (let i = 0; i < 10; i++) decayUnpaidRentContinuous(tenants, 0.1);
+    expect(t.rentOwed).toBeCloseTo(75);
+  });
+
+  it('decayUnpaidRentContinuous gives a tenant their first due day as a grace day', () => {
+    const tenants = new TenantSystem();
+    const t = tenants.createTenant('b1');
+    t.rentDue = true;
+    t.rentOwed = 100;
+    t.lateDays = 0; // just became due today, hasn't aged a day yet
+    decayUnpaidRentContinuous(tenants, 1);
+    expect(t.rentOwed).toBe(100);
+  });
+
+  it('decayUnpaidRentContinuous leaves rent untouched for tenants who are not currently due', () => {
+    const tenants = new TenantSystem();
+    const t = tenants.createTenant('b1');
+    t.rentDue = false;
+    t.rentOwed = 50;
+    t.lateDays = 2;
+    decayUnpaidRentContinuous(tenants, 1);
+    expect(t.rentOwed).toBe(50);
   });
 
   it('collecting rent zeroes the balance and clears arrears state', () => {
@@ -381,8 +415,11 @@ describe('computeCapacityDemand', () => {
     expect(snapshot).toEqual({
       housingCapacity: 0,
       housingOccupied: 0,
+      underoccupiedHomes: 0,
       jobCapacity: 0,
       jobOccupied: 0,
+      jobVacancies: 0,
+      unemployedTenants: 0,
       avgHappiness: 100,
       powerSupply: 0,
       powerDemand: 0,
@@ -437,6 +474,31 @@ describe('computeCapacityDemand', () => {
     const snapshot = computeCapacityDemand(world, tenants);
     expect(snapshot.housingOccupied).toBe(2);
     expect(snapshot.jobOccupied).toBe(1);
+    expect(snapshot.unemployedTenants).toBe(1);
+  });
+
+  it('counts job vacancies as capacity minus employed, never negative', () => {
+    const world = new World(24, 48);
+    world.tiles.clear();
+    world.placeBuilding(0, 0, 'cornerShop'); // capacity 3, no road: 0 employed
+    const snapshot = computeCapacityDemand(world, new TenantSystem());
+    expect(snapshot.jobVacancies).toBe(buildingsById.cornerShop.capacity);
+  });
+
+  it('counts a housing building as under-occupied only while it has room left', () => {
+    const world = new World(24, 48);
+    world.tiles.clear();
+    const fullId = world.placeBuilding(0, 0, 'cottage'); // capacity 2
+    const spareId = world.placeBuilding(2, 0, 'cottage'); // capacity 2
+    const tenants = new TenantSystem();
+    const a = tenants.createTenant(fullId);
+    const b = tenants.createTenant(fullId);
+    world.buildings.get(fullId).tenantIds.push(a.id, b.id); // full: 2/2
+    const c = tenants.createTenant(spareId);
+    world.buildings.get(spareId).tenantIds.push(c.id); // spare room: 1/2
+
+    const snapshot = computeCapacityDemand(world, tenants);
+    expect(snapshot.underoccupiedHomes).toBe(1);
   });
 
   it('averages happiness across all tenants', () => {

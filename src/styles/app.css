@@ -278,6 +278,33 @@ select {
   padding: var(--space-2);
 }
 
+.btn--collect-late {
+  border-color: var(--colour-warning);
+  color: var(--colour-warning);
+}
+
+.btn--collect-arrears {
+  border-color: var(--colour-danger);
+  color: var(--colour-danger);
+  animation: collect-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes collect-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(179 38 30 / 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgb(179 38 30 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn--collect-arrears {
+    animation: none;
+  }
+}
+
 .btn--tool {
   /* flex-basis 0 would let these shrink below the width "Bulldoze" needs,
      since .btn's explicit min-width overrides the usual content-based
@@ -670,6 +697,19 @@ select {
 
 /* ---- Rent Manager ---------------------------------------------------- */
 
+.rent-manager__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-3);
+}
+
+.rent-manager__filters label {
+  font-size: var(--text-sm);
+  color: var(--colour-text-muted);
+}
+
 .rent-manager__bulk-hint {
   flex-basis: 100%;
   margin: 0 0 var(--space-1);
@@ -1038,6 +1078,18 @@ select {
   color: var(--colour-danger);
 }
 
+.accounts-trade__status--arrears {
+  color: var(--colour-danger);
+}
+
+.accounts-trade__status--late {
+  color: var(--colour-warning);
+}
+
+.accounts-trade__status--owing {
+  color: var(--colour-text-muted);
+}
+
 .accounts-bank__rate {
   margin: 0 0 var(--space-3);
 }
@@ -1073,6 +1125,86 @@ select {
 
 .accounts-bank__package .btn {
   margin-top: var(--space-2);
+}
+
+/* ---- Splash screen and start menu ------------------------------------- */
+
+.splash-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  background: var(--colour-bg);
+  cursor: pointer;
+  text-align: center;
+}
+
+.splash-screen__icon {
+  width: 250px;
+  height: 250px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  animation: splash-pulse 2.2s ease-in-out infinite;
+}
+
+.splash-screen__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+}
+
+.splash-screen__hint {
+  margin: 0;
+  color: var(--colour-text-muted);
+  font-size: var(--text-sm);
+}
+
+@keyframes splash-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-screen__icon {
+    animation: none;
+  }
+}
+
+.start-menu__icon {
+  display: block;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto;
+  border-radius: var(--radius-md);
+}
+
+.start-menu__title {
+  text-align: center;
+}
+
+.start-menu__hint {
+  margin: 0;
+  text-align: center;
+  color: var(--colour-text-muted);
+  font-size: var(--text-sm);
+}
+
+.start-menu__actions {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.start-menu__actions .btn {
+  flex: 1 1 0;
 }
 
 .settings-row {

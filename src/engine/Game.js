@@ -17,6 +17,7 @@ import {
   countUnserved,
   accrueDailyRent,
   ageUnpaidRent,
+  decayUnpaidRentContinuous,
   markRentDue,
   collectTenantRent,
   weeklyUpkeep,
@@ -51,6 +52,7 @@ export class Game {
     this.eventSystem = new EventSystem();
 
     this.cash = this.config.startingCash;
+    this.playerName = '';
     this.tickAccum = 0;
     this.gameDay = 0; // total days elapsed
     this.weekDay = 0; // 0..6
@@ -389,12 +391,87 @@ export class Game {
     const b = this.world.buildings.get(buildingId);
     if (!b) return;
     const evicted = b.tenantIds.filter((tid) => this.tenantSystem.tenants.get(tid)?.inArrears);
-    for (const tid of evicted) {
-      this.tenantSystem.removeTenant(tid);
-      b.tenantIds = b.tenantIds.filter((id) => id !== tid);
-    }
+    for (const tid of evicted) this.removeTenantEverywhere(tid);
+    b.tenantIds = b.tenantIds.filter((id) => !evicted.includes(id));
+    this.rebuildCoinBubbles();
     this.pushToast(`Evicted ${evicted.length} tenant(s) in arrears.`);
     this.notify();
+  }
+
+  /** Removes a tenant and cleans up every reference to them (home, job), but does not notify or toast. */
+  removeTenantEverywhere(tenantId) {
+    const tenant = this.tenantSystem.tenants.get(tenantId);
+    if (!tenant) return;
+    if (tenant.jobId) {
+      const job = this.world.buildings.get(tenant.jobId);
+      if (job) job.jobTenantIds = job.jobTenantIds.filter((id) => id !== tenantId);
+    }
+    this.tenantSystem.removeTenant(tenantId);
+  }
+
+  /**
+   * Evicts one specific tenant immediately, regardless of arrears status —
+   * for picking off a chronically late or heavily-owing tenant by hand from
+   * the Accounts tenant report, rather than waiting out the 3-day arrears
+   * threshold or evicting an entire building's arrears at once.
+   */
+  evictTenant(tenantId) {
+    const tenant = this.tenantSystem.tenants.get(tenantId);
+    if (!tenant) return false;
+    const home = this.world.buildings.get(tenant.homeId);
+    if (home) home.tenantIds = home.tenantIds.filter((id) => id !== tenantId);
+    this.removeTenantEverywhere(tenantId);
+    this.rebuildCoinBubbles();
+    this.pushToast(`${tenant.name} was evicted.`);
+    this.notify();
+    return true;
+  }
+
+  /**
+   * A tenant should only ever be listed in their actual home's tenantIds
+   * (see tenant.homeId). A historical bug left stale duplicate references
+   * behind in other buildings, which double-counts that tenant's rent in
+   * every display that sums per building — coin bubbles, Collect All,
+   * occupancy — even though collecting it only ever pays them once (the
+   * first building to collect zeroes their balance, so the second comes up
+   * short). Strips any such stale reference. Safe to call repeatedly.
+   */
+  repairDuplicateTenantHomes() {
+    for (const b of this.world.buildings.values()) {
+      b.tenantIds = b.tenantIds.filter((tid) => this.tenantSystem.tenants.get(tid)?.homeId === b.id);
+    }
+  }
+
+  /**
+   * @param {number} [limit]
+   * @returns {object[]} the most troublesome tenants city-wide — owing rent
+   * or with a history of lateness — worst first, for the Accounts screen.
+   * Tenants who are all paid up and have never been late aren't troubled,
+   * so they don't appear here at all.
+   */
+  listTroubledTenants(limit = 20) {
+    return Array.from(this.tenantSystem.tenants.values())
+      .filter((t) => t.rentOwed > 0.5 || t.lateDays > 0)
+      .map((t) => {
+        const home = this.world.buildings.get(t.homeId);
+        const homeDef = home && buildingsById[home.buildingId];
+        return {
+          id: t.id,
+          name: t.name,
+          homeId: t.homeId,
+          homeName: homeDef ? `${homeDef.name} #${t.homeId.replace(/^b/, '')}` : 'Unknown home',
+          owed: Math.round(t.rentOwed),
+          lateDays: t.lateDays,
+          inArrears: t.inArrears,
+          happiness: Math.round(t.happiness),
+        };
+      })
+      .sort((a, b) => {
+        if (a.inArrears !== b.inArrears) return a.inArrears ? -1 : 1;
+        if (b.lateDays !== a.lateDays) return b.lateDays - a.lateDays;
+        return b.owed - a.owed;
+      })
+      .slice(0, limit);
   }
 
   /** Pushes a toast naming who just moved in, where, and their rent-due day. */
@@ -456,7 +533,7 @@ export class Game {
     if (this.grantsUsedForTier.has(this.tier)) return false;
     this.grantsUsedForTier.add(this.tier);
     this.cash += 1000;
-    this.pushToast('Council grant received: +1000 cash.');
+    this.pushToast('Council grant received: +£1,000.');
     this.notify();
     return true;
   }
@@ -562,8 +639,14 @@ export class Game {
   update(dt) {
     if (this.paused || this.speed === 0) return;
     const ticksPerSecond = this.config.ticksPerGameDay / 60; // ~1x = full day in ~60s
-    this.tickAccum += dt * ticksPerSecond * this.speed;
+    const ticksThisFrame = dt * ticksPerSecond * this.speed;
+    this.tickAccum += ticksThisFrame;
     this.trafficSystem.step(dt * this.speed);
+
+    // Unpaid overdue rent erodes continuously through the day (see
+    // decayUnpaidRentContinuous) rather than in one jump at the day
+    // boundary, so the Collect All total visibly ticks down as it happens.
+    decayUnpaidRentContinuous(this.tenantSystem, ticksThisFrame / this.config.ticksPerGameDay);
 
     let daysRan = false;
     while (this.tickAccum >= this.config.ticksPerGameDay) {
@@ -579,6 +662,7 @@ export class Game {
     this.notifyAccum = (this.notifyAccum || 0) + dt;
     if (daysRan || this.notifyAccum >= 0.1) {
       this.notifyAccum = 0;
+      this.rebuildCoinBubbles();
       this.notify();
     }
   }
@@ -726,6 +810,7 @@ export class Game {
       trade: this.listTradeBuildings(),
       bank: this.getBankStatus(),
       loanPackages: this.quoteLoanPackages(),
+      troubledTenants: this.listTroubledTenants(),
     };
   }
 
@@ -767,7 +852,7 @@ export class Game {
     const result = this.goalSystem.update(snap);
     if (result?.completed) {
       this.cash += result.reward;
-      this.pushToast(`Goal complete! +${result.reward} cash.`);
+      this.pushToast(`Goal complete! +£${result.reward.toLocaleString()}.`);
     }
   }
 
@@ -818,10 +903,12 @@ export class Game {
 
     const snap = {
       cash: Math.round(this.cash),
+      playerName: this.playerName,
       population,
       jobs,
       avgHappiness,
       day,
+      weekNumber: this.weekNumber,
       weekDayName: dayNames[weekDay],
       tier: this.tier,
       tierName: tiers.find((t) => t.id === this.tier)?.name,
@@ -868,6 +955,7 @@ export class Game {
       world: this.world.serialize(),
       tenants: Array.from(this.tenantSystem.tenants.entries()),
       cash: this.cash,
+      playerName: this.playerName,
       gameDay: this.gameDay,
       weekDay: this.weekDay,
       tier: this.tier,
@@ -890,6 +978,7 @@ export class Game {
     this.trafficSystem = new TrafficSystem(this.world);
     this.tenantSystem.tenants = new Map(data.tenants);
     this.cash = data.cash;
+    this.playerName = data.playerName || '';
     this.gameDay = data.gameDay;
     this.weekDay = data.weekDay;
     this.tier = data.tier;
@@ -911,6 +1000,7 @@ export class Game {
     this.goalSystem.current = scriptedGoals[this.goalSystem.scriptedIndex] || this.goalSystem.current;
     if (data.settings) this.settings = { ...this.settings, ...data.settings };
     this.tenantSystem.backfillRentDays();
+    this.repairDuplicateTenantHomes();
     this.refreshUtilities();
     this.rebuildCoinBubbles();
     const unserved = countUnserved(this.world);

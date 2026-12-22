@@ -27,6 +27,7 @@ export const CATEGORY = {
 /** @type {BuildingDef[]} */
 export const buildings = [
   { id: 'cottage', name: 'Cottage', category: CATEGORY.HOUSING, size: [1, 1], cost: 300, upkeep: 12, capacity: 2, rent: 40, income: 0, power: 1, water: 1, radius: 0, happiness: 0, tier: 1, description: 'A starter home for 2 tenants. Needs power and water.' },
+  { id: 'familyHouse', name: 'Family House', category: CATEGORY.HOUSING, size: [2, 1], cost: 500, upkeep: 20, capacity: 4, rent: 52, income: 0, power: 2, water: 2, radius: 0, happiness: 0, tier: 1, description: 'A proper family home for 4 — roomier than a Cottage, more exclusive than a Terrace row. Higher rent per tenant reflects the extra space.' },
   { id: 'terrace', name: 'Terrace', category: CATEGORY.HOUSING, size: [2, 1], cost: 650, upkeep: 26, capacity: 5, rent: 38, income: 0, power: 2, water: 2, radius: 0, happiness: 0, tier: 2, description: 'Row housing for 5 tenants.' },
   { id: 'flats', name: 'Flats', category: CATEGORY.HOUSING, size: [2, 2], cost: 1800, upkeep: 72, capacity: 16, rent: 36, income: 0, power: 5, water: 5, radius: 0, happiness: 0, tier: 4, description: 'A small block for 16 tenants. Needs power.' },
   { id: 'tower', name: 'Tower', category: CATEGORY.HOUSING, size: [2, 2], cost: 5200, upkeep: 208, capacity: 40, rent: 45, income: 0, power: 12, water: 12, radius: 0, happiness: 0, tier: 5, description: 'A residential tower for 40 tenants. Needs power.' },

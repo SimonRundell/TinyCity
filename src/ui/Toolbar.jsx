@@ -28,7 +28,10 @@ const OVERLAY_LABELS = { none: 'None', ids: 'Building IDs' };
  * @param {boolean} props.canUndo
  * @param {()=>void} props.onUndo
  * @param {number} props.dueCount number of buildings with a coin bubble
- * @param {number} props.dueTotal total rent shown on all coin bubbles, in pounds
+ * @param {number} props.dueTotal total rent shown on all coin bubbles, in pounds — ticks
+ * down live as unpaid rent decays (see Economy.js decayUnpaidRentContinuous)
+ * @param {boolean} props.dueLate true if any uncollected tenant is at least a day late
+ * @param {boolean} props.dueArrears true if any uncollected tenant is in arrears (3+ days late)
  * @param {()=>void} props.onCollectAll
  * @param {()=>void} props.onOpenRentManager
  * @param {()=>void} props.onOpenAccounts
@@ -45,6 +48,8 @@ export default function Toolbar({
   onUndo,
   dueCount,
   dueTotal,
+  dueLate,
+  dueArrears,
   onCollectAll,
   onOpenRentManager,
   onOpenAccounts,
@@ -75,10 +80,16 @@ export default function Toolbar({
         </button>
         <button
           type="button"
-          className="btn btn--tool btn--collect"
+          className={`btn btn--tool btn--collect${dueArrears ? ' btn--collect-arrears' : dueLate ? ' btn--collect-late' : ''}`}
           disabled={dueCount === 0}
           onClick={onCollectAll}
-          title="Collect every coin at once (C). Keeps a 5% handling fee and gives no combo bonus, so clicking coins one by one pays better."
+          title={
+            dueArrears
+              ? 'Some of this is from tenants in arrears and losing value fast — collect it before it is gone.'
+              : dueLate
+                ? 'Some of this is already late and losing value — do not let it sit.'
+                : 'Collect every coin at once (C). Keeps a 5% handling fee and gives no combo bonus, so clicking coins one by one pays better.'
+          }
         >
           {dueCount > 0 ? `Collect all (£${dueTotal})` : 'Collect all'}
         </button>

@@ -59,9 +59,11 @@ const TRADE_STATUS_LABEL = {
  * @param {()=>void} props.onClose
  * @param {(packageId:string)=>void} props.onTakeLoan
  * @param {()=>void} props.onRepayLoanInFull
+ * @param {(tenantId:string)=>void} props.onEvictTenant
  */
-export default function AccountsDialog({ snapshot, onClose, onTakeLoan, onRepayLoanInFull }) {
-  const { cash, population, jobs, tierName, consecutiveProfitableWeeks, jamsResolved, current, history, trade, bank, loanPackages } = snapshot;
+export default function AccountsDialog({ snapshot, onClose, onTakeLoan, onRepayLoanInFull, onEvictTenant }) {
+  const { cash, population, jobs, tierName, consecutiveProfitableWeeks, jamsResolved, current, history, trade, bank, loanPackages, troubledTenants } =
+    snapshot;
 
   const incomeVsOutgoings = history.map((w) => ({ week: w.week, a: w.income + w.commerce, b: w.upkeep + (w.loanRepayment || 0) }));
   const housing = history.map((w) => ({ week: w.week, a: w.housingCapacity, b: w.housingOccupied }));
@@ -70,7 +72,15 @@ export default function AccountsDialog({ snapshot, onClose, onTakeLoan, onRepayL
   const water = history.map((w) => ({ week: w.week, a: w.waterSupply, b: w.waterDemand }));
 
   return (
-    <div className="dialog-overlay" role="dialog" aria-modal="true" aria-label="Accounts">
+    <div
+      className="dialog-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Accounts"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="dialog dialog--wide">
         <h2 className="dialog__title">Accounts</h2>
 
@@ -85,6 +95,12 @@ export default function AccountsDialog({ snapshot, onClose, onTakeLoan, onRepayL
             <dd>{population}</dd>
             <dt>Employed</dt>
             <dd>{jobs}</dd>
+            <dt>Unemployed tenants</dt>
+            <dd>{current.unemployedTenants}</dd>
+            <dt>Job vacancies</dt>
+            <dd>{current.jobVacancies}</dd>
+            <dt>Under-occupied homes</dt>
+            <dd>{current.underoccupiedHomes}</dd>
             <dt>Average happiness</dt>
             <dd>{current.avgHappiness}%</dd>
             <dt>Consecutive profitable weeks</dt>
@@ -192,6 +208,50 @@ export default function AccountsDialog({ snapshot, onClose, onTakeLoan, onRepayL
                       <td>{t.name}</td>
                       <td className={`accounts-trade__status accounts-trade__status--${status}`}>{TRADE_STATUS_LABEL[status]}</td>
                       <td>£{t.rate}/wk</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </section>
+
+        <section className="accounts__section">
+          <h3 className="accounts__section-title">Tenants to watch</h3>
+          {troubledTenants.length === 0 ? (
+            <p>No tenant issues right now — everyone's paid up.</p>
+          ) : (
+            <table className="accounts-trade">
+              <thead>
+                <tr>
+                  <th>Tenant</th>
+                  <th>Home</th>
+                  <th>Owed</th>
+                  <th>Status</th>
+                  <th>Happiness</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {troubledTenants.map((t) => {
+                  const status = t.inArrears ? 'arrears' : t.lateDays > 0 ? 'late' : 'owing';
+                  const statusLabel = t.inArrears
+                    ? `In arrears — ${t.lateDays}d late`
+                    : t.lateDays > 0
+                      ? `Late — ${t.lateDays}d`
+                      : 'Owing';
+                  return (
+                    <tr key={t.id}>
+                      <td>{t.name}</td>
+                      <td>{t.homeName}</td>
+                      <td>£{Math.round(t.owed)}</td>
+                      <td className={`accounts-trade__status accounts-trade__status--${status}`}>{statusLabel}</td>
+                      <td>{t.happiness}%</td>
+                      <td>
+                        <button type="button" className="btn btn--outline btn--danger" onClick={() => onEvictTenant(t.id)}>
+                          Evict
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
