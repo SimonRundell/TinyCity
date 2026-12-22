@@ -40,6 +40,7 @@ export class TenantSystem {
       name,
       homeId,
       jobId: null,
+      commuting: false,
       happiness: 60,
       rentOwed: 0,
       lateDays: 0,
@@ -93,8 +94,17 @@ export class TenantSystem {
     return tenant.id;
   }
 
-  /** Assigns jobless tenants to any workplace with a free slot and road access. */
-  assignJobs(world) {
+  /**
+   * Assigns jobless tenants to any workplace with a free slot and road
+   * access. Anyone who still can't find a local job, but whose home road
+   * reaches a border stub, becomes a commuter instead — steady income, but
+   * never as rewarding as a local job in happiness or pay (see
+   * Economy.recomputeHappiness and payFactor), so building more job
+   * capacity always beats relying on commuters.
+   * @param {import('../World.js').World} world
+   * @param {Set<string>} [borderReachable] tile keys reachable from a border stub (Game.runDay's borderReachable)
+   */
+  assignJobs(world, borderReachable) {
     const jobless = Array.from(this.tenants.values()).filter((t) => !t.jobId);
     if (jobless.length === 0) return;
     const workplaces = [];
@@ -110,10 +120,18 @@ export class TenantSystem {
       if (!home) continue;
       const wp = workplaces.find((w) => w.free > 0);
       if (!wp) {
-        tenant.daysWithoutJob += 1;
+        const homeRoad = nearestRoadToBuilding(world, home);
+        tenant.commuting = !!(homeRoad && borderReachable && borderReachable.has(homeRoad));
+        if (tenant.commuting) {
+          tenant.daysWithoutJob = 0;
+          tenant.commuteMinutes = 60;
+        } else {
+          tenant.daysWithoutJob += 1;
+        }
         continue;
       }
       tenant.jobId = wp.building.id;
+      tenant.commuting = false;
       wp.building.jobTenantIds.push(tenant.id);
       wp.free -= 1;
       tenant.daysWithoutJob = 0;
@@ -147,8 +165,15 @@ export class TenantSystem {
     if (home && (!home.connected || !home.powered || !home.watered)) return 0;
     if (tenant.happiness >= 70 && tenant.jobId) return 1.0;
     if (tenant.happiness >= 40 && tenant.jobId) return 0.85;
-    if (tenant.happiness < 40 && tenant.jobId) return 0.5;
-    if (!tenant.jobId) return 0.35;
+    if (tenant.happiness < 40 && tenant.jobId) return 0.65;
+    // A commuter has steady income, but a local job always pays better —
+    // the incentive to keep building job capacity rather than lean on
+    // border-stub commuting.
+    if (tenant.commuting) return 0.7;
+    // Jobs are scarce early on, so being jobless shouldn't gut rent this
+    // hard while the player is still trying to save for the next job
+    // building — 0.6 rather than the old 0.35.
+    if (!tenant.jobId) return 0.6;
     return 0;
   }
 }

@@ -260,6 +260,9 @@ export class Renderer {
         this.scene.add(mesh);
         this.buildingMeshes.set(id, mesh);
       }
+      // Re-synced every pass (cheap) so a building that gets a road later
+      // (recomputeConnectivity) turns to face it without needing a rebuild.
+      this.buildingMeshes.get(id).rotation.y = ((b.facing || 0) * Math.PI) / 180;
     }
     for (const [id, mesh] of this.buildingMeshes) {
       if (!world.buildings.has(id)) {

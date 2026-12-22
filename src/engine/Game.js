@@ -209,7 +209,14 @@ export class Game {
     return true;
   }
 
-  placeBuilding(x, z, buildingId) {
+  /**
+   * @param {number} x
+   * @param {number} z
+   * @param {string} buildingId
+   * @param {number} [manualFacing] fallback facing (0/90/180/270) if no
+   * adjacent road is touched yet to autodetect from — see World.roadFacing.
+   */
+  placeBuilding(x, z, buildingId, manualFacing) {
     const def = buildingsById[buildingId];
     if (!def) return false;
     if (def.tier > this.tier) {
@@ -226,7 +233,7 @@ export class Game {
       return false;
     }
     this.cash -= def.cost;
-    const id = this.world.placeBuilding(x, z, buildingId);
+    const id = this.world.placeBuilding(x, z, buildingId, undefined, manualFacing);
     this.refreshUtilities();
     this.notify();
     return id;
@@ -439,6 +446,21 @@ export class Game {
   repairDuplicateTenantHomes() {
     for (const b of this.world.buildings.values()) {
       b.tenantIds = b.tenantIds.filter((tid) => this.tenantSystem.tenants.get(tid)?.homeId === b.id);
+    }
+  }
+
+  /**
+   * Same fix as repairDuplicateTenantHomes, for the jobs side: a tenant
+   * should only ever be listed in their actual workplace's jobTenantIds (see
+   * tenant.jobId). Stale duplicate references inflate every building's
+   * worker count (looks fully staffed when it isn't) and, city-wide, make
+   * "Job vacancies" read far lower than the true number of open jobs, since
+   * built job capacity is compared against an inflated occupied count.
+   * Strips any such stale reference. Safe to call repeatedly.
+   */
+  repairDuplicateTenantJobs() {
+    for (const b of this.world.buildings.values()) {
+      b.jobTenantIds = b.jobTenantIds.filter((tid) => this.tenantSystem.tenants.get(tid)?.jobId === b.id);
     }
   }
 
@@ -677,7 +699,8 @@ export class Game {
       const tenantId = this.tenantSystem.tryMoveIn(this.world);
       if (tenantId) this.announceMoveIn(tenantId);
     }
-    this.tenantSystem.assignJobs(this.world);
+    const borderReachable = this.trafficSystem.graph.reachableFrom(this.world.borderStubs);
+    this.tenantSystem.assignJobs(this.world, borderReachable);
     recomputeHappiness(this.world, this.tenantSystem, this.trafficSystem, this.costIndex);
 
     if (this.trafficSystem.hasAnyJam() === false && this._hadJam) {
@@ -701,7 +724,6 @@ export class Game {
     this.cash -= upkeep;
     this.weekAccumUpkeep += upkeep;
 
-    const borderReachable = this.trafficSystem.graph.reachableFrom(this.world.borderStubs);
     const commerce = weeklyCommercialIncome(this.world, borderReachable) / 7;
     this.cash += commerce;
     this.weekAccumCommerce += commerce;
@@ -1001,6 +1023,7 @@ export class Game {
     if (data.settings) this.settings = { ...this.settings, ...data.settings };
     this.tenantSystem.backfillRentDays();
     this.repairDuplicateTenantHomes();
+    this.repairDuplicateTenantJobs();
     this.refreshUtilities();
     this.rebuildCoinBubbles();
     const unserved = countUnserved(this.world);

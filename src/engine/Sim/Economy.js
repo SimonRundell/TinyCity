@@ -50,6 +50,13 @@ export function recomputeHappiness(world, tenantSystem, traffic, costIndex = 1) 
         h -= 10;
         reasons.push('-10 long commute');
       }
+    } else if (tenant.commuting) {
+      // Steady income from commuting out of town beats unemployment, but
+      // it's a worse deal overall than a local job — see payFactor too.
+      h += 10;
+      reasons.push('+10 commutes out of town for work');
+      h -= 8;
+      reasons.push('-8 long commute out of town');
     } else {
       reasons.push('no job');
     }
@@ -403,7 +410,7 @@ export function computeInterestRate(history) {
 }
 
 /** How far the cost-of-living index swings from 1.0 at the interest rate's extremes. */
-export const COST_INDEX_SWING = 0.3;
+export const COST_INDEX_SWING = 0.2;
 
 /**
  * Cost of living: tracks the same boom/bust signal as the bank's lending

@@ -51,12 +51,31 @@ export function buildFootprintGhost(cells, valid) {
   return group;
 }
 
-/** Builds a ghost footprint sized for a building's full footprint, anchored at (x,z). */
-export function buildBuildingGhost(x, z, buildingId, valid) {
+const frontIndicatorMat = new THREE.MeshBasicMaterial({ color: palette.windowLit });
+
+/**
+ * Builds a ghost footprint sized for a building's full footprint, anchored
+ * at (x,z), with a small bar marking which side will face a road — so a
+ * player rotating the pending building with the arrow keys (only possible
+ * when no road is touched yet to autodetect from) can see the choice.
+ * @param {number} x
+ * @param {number} z
+ * @param {string} buildingId
+ * @param {boolean} valid
+ * @param {number} [facing] degrees (0/90/180/270), the side that will face a road
+ */
+export function buildBuildingGhost(x, z, buildingId, valid, facing = 0) {
   const def = buildingsById[buildingId];
   const [w, h] = def.size;
   const mat = valid ? ghostMat.valid : ghostMat.invalid;
+  const group = new THREE.Group();
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.1, h * 0.96), mat);
-  mesh.position.set(x + w / 2, 0.05, z + h / 2);
-  return mesh;
+  mesh.position.set(0, 0.05, 0);
+  group.add(mesh);
+  const front = new THREE.Mesh(new THREE.BoxGeometry(w * 0.9, 0.12, 0.12), frontIndicatorMat);
+  front.position.set(0, 0.1, h / 2 - 0.1);
+  group.add(front);
+  group.rotation.y = (facing * Math.PI) / 180;
+  group.position.set(x + w / 2, 0, z + h / 2);
+  return group;
 }

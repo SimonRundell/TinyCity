@@ -91,6 +91,14 @@ export class SoundSystem {
       setTimeout(() => this.tone({ freq: f, duration: 0.2, type: 'triangle', gain: 0.2 }), i * 90);
     });
   }
+
+  /** A longer, more triumphant fanfare for paying off a loan in full. */
+  loanPaidOff() {
+    if (!this.ctx || this.muted) return;
+    [392, 523, 659, 784, 1046, 1318].forEach((f, i) => {
+      setTimeout(() => this.tone({ freq: f, duration: 0.28, type: 'triangle', gain: 0.22 }), i * 110);
+    });
+  }
 }
 
 export const sound = new SoundSystem();

@@ -138,10 +138,33 @@ export class World {
   }
 
   /**
+   * Which way a building at (x,z) should face so its front (awning,
+   * windows, doors — whatever a building's model puts on its local +Z
+   * side) points at an adjacent road, checked in the same side order as
+   * touchesRoad so a corner lot picks one consistent side.
+   * @returns {number|null} degrees to rotate around Y (0/90/180/270), or
+   * null if no adjacent side touches a road (caller should keep whatever
+   * facing it already had, e.g. a manual choice made before a road existed).
+   */
+  roadFacing(x, z, w, h) {
+    for (let dx = 0; dx < w; dx++) {
+      if (this.getTile(x + dx, z - 1).type === TILE_ROAD) return 180; // road to the north: face -Z
+      if (this.getTile(x + dx, z + h).type === TILE_ROAD) return 0; // road to the south: face +Z (unrotated default)
+    }
+    for (let dz = 0; dz < h; dz++) {
+      if (this.getTile(x - 1, z + dz).type === TILE_ROAD) return 270; // road to the west: face -X
+      if (this.getTile(x + w, z + dz).type === TILE_ROAD) return 90; // road to the east: face +X
+    }
+    return null;
+  }
+
+  /**
    * Places a building footprint and records the instance.
+   * @param {number} [manualFacing] fallback facing (0/90/180/270) used only
+   * when no adjacent side touches a road yet — see roadFacing.
    * @returns {string} the new building's id.
    */
-  placeBuilding(x, z, buildingId, seed) {
+  placeBuilding(x, z, buildingId, seed, manualFacing) {
     const def = buildingsById[buildingId];
     const [w, h] = def.size;
     for (let dx = 0; dx < w; dx++) {
@@ -160,6 +183,7 @@ export class World {
       w,
       h,
       seed: seed ?? Math.floor(Math.random() * 1000),
+      facing: this.roadFacing(x, z, w, h) ?? manualFacing ?? 0,
       connected,
       level: 1,
       tenantIds: [],
@@ -186,10 +210,17 @@ export class World {
     return b;
   }
 
-  /** Recomputes `connected` for every building after a road change. */
+  /**
+   * Recomputes `connected` for every building after a road change, and
+   * re-faces any building that now touches a road for the first time (or
+   * whose road moved) — but leaves `facing` alone for a building that still
+   * touches no road, so an earlier manual choice isn't silently reset.
+   */
   recomputeConnectivity() {
     for (const b of this.buildings.values()) {
       b.connected = this.touchesRoad(b.x, b.z, b.w, b.h);
+      const detected = this.roadFacing(b.x, b.z, b.w, b.h);
+      if (detected != null) b.facing = detected;
     }
   }
 

@@ -32,6 +32,7 @@ import SettingsDialog from './ui/SettingsDialog.jsx';
 import HelpDialog from './ui/HelpDialog.jsx';
 import InspectPanel from './ui/InspectPanel.jsx';
 import DebugPanel from './ui/DebugPanel.jsx';
+import LoanPaidOffSplash from './ui/LoanPaidOffSplash.jsx';
 
 /** Injected at build time by vite.config.js from the root .config.json. */
 /* global __GAME_CONFIG__ */
@@ -88,9 +89,19 @@ export default function App() {
   const lastPointerRef = useRef({ x: 0, y: 0 });
   const dragRef = useRef(null); // road drag start tile
   const lastActionRef = useRef(null); // for Ctrl+Z
+  const hoverTileRef = useRef(null); // last tile under the pointer, for refreshing the ghost without pointer movement
 
   const [activeTool, setActiveTool] = useState(TOOLS.ROAD);
   const [selectedBuildingId, setSelectedBuildingId] = useState(null);
+  // Manual fallback facing (0/90/180/270) for placing a building with no
+  // adjacent road to autodetect from yet; null means "no manual choice made,
+  // use whatever World.roadFacing/placeBuilding decides". Reset whenever the
+  // selection changes so a stale rotation from a previous building doesn't
+  // carry over.
+  const [manualFacing, setManualFacing] = useState(null);
+  useEffect(() => {
+    setManualFacing(null);
+  }, [selectedBuildingId]);
   const [trayCollapsed, setTrayCollapsed] = useState(false);
   const [roadKind, setRoadKind] = useState('street');
   const [overlay, setOverlay] = useState('none');
@@ -99,6 +110,7 @@ export default function App() {
   const [showHelp, setShowHelp] = useState(false);
   const [showRentManager, setShowRentManager] = useState(false);
   const [showAccounts, setShowAccounts] = useState(false);
+  const [loanPaidOffPrincipal, setLoanPaidOffPrincipal] = useState(null);
   const [coinScreen, setCoinScreen] = useState([]);
   const [idLabels, setIdLabels] = useState([]);
   const [debugStats, setDebugStats] = useState({ fps: 0, vehicleCount: 0 });
@@ -187,11 +199,17 @@ export default function App() {
     document.addEventListener('visibilitychange', onHide);
 
     const prevTierRef = { current: game.tier };
+    const prevLoanRef = { current: game.loan };
     const unsubscribe = game.subscribe(() => {
       if (game.tier !== prevTierRef.current) {
         prevTierRef.current = game.tier;
         sound.fanfare();
       }
+      if (prevLoanRef.current && !game.loan) {
+        sound.loanPaidOff();
+        setLoanPaidOffPrincipal(prevLoanRef.current.principal);
+      }
+      prevLoanRef.current = game.loan;
     });
 
     return () => {
@@ -237,14 +255,28 @@ export default function App() {
       } else if (activeTool === TOOLS.BUILD && selectedBuildingId) {
         const def = buildingsById[selectedBuildingId];
         const [w, h] = def.size;
-        const valid = game.world.canPlaceFootprint(tile.x, tile.z, w, h) && def.tier <= snap.tier;
-        renderer.setGhost(buildBuildingGhost(tile.x, tile.z, selectedBuildingId, valid));
+        const valid =
+          game.world.canPlaceFootprint(tile.x, tile.z, w, h) && def.tier <= snap.tier && snap.cash >= def.cost;
+        // Preview the same facing placeBuilding will actually use: autodetect
+        // from an adjacent road if there is one, else the player's manual
+        // left/right-arrow choice (or the unrotated default).
+        const facing = game.world.roadFacing(tile.x, tile.z, w, h) ?? manualFacing ?? 0;
+        renderer.setGhost(buildBuildingGhost(tile.x, tile.z, selectedBuildingId, valid, facing));
       } else {
         renderer.setGhost(null);
       }
     },
-    [activeTool, selectedBuildingId, game, snap.tier]
+    [activeTool, selectedBuildingId, game, snap.tier, snap.cash, manualFacing]
   );
+
+  // Cash ticks up every frame, not just on pointer move — if the player is
+  // hovering a tile they can't quite afford yet, waiting for the ghost to
+  // flip from red to green, re-run the check whenever updateGhost itself
+  // changes (i.e. whenever cash/tier/tool/selection changes) rather than
+  // only on the next mouse movement.
+  useEffect(() => {
+    updateGhost(hoverTileRef.current);
+  }, [updateGhost]);
 
   // ---- Pointer input ----------------------------------------------------
 
@@ -264,7 +296,7 @@ export default function App() {
       if (activeTool === TOOLS.ROAD) {
         dragRef.current = { x: tile.x, z: tile.z };
       } else if (activeTool === TOOLS.BUILD && selectedBuildingId) {
-        const id = game.placeBuilding(tile.x, tile.z, selectedBuildingId);
+        const id = game.placeBuilding(tile.x, tile.z, selectedBuildingId, manualFacing ?? undefined);
         if (id) {
           setLastAction({ type: 'building', id });
           sound.place();
@@ -291,7 +323,7 @@ export default function App() {
         }
       }
     },
-    [activeTool, selectedBuildingId, game, setLastAction]
+    [activeTool, selectedBuildingId, game, setLastAction, manualFacing]
   );
 
   const handlePointerMove = useCallback(
@@ -310,6 +342,7 @@ export default function App() {
         return;
       }
       const tile = pickTileFromEvent(e, containerRef.current, rendererRef.current);
+      hoverTileRef.current = tile;
       updateGhost(tile);
     },
     [updateGhost]
@@ -418,12 +451,27 @@ export default function App() {
           rig?.pan(0, 0.6);
           break;
         case 'a':
-        case 'ArrowLeft':
           rig?.pan(-0.6, 0);
           break;
         case 'd':
-        case 'ArrowRight':
           rig?.pan(0.6, 0);
+          break;
+        case 'ArrowLeft':
+          // While placing a building, rotate its pending facing instead of
+          // panning (WASD still pans either way) — only takes visible
+          // effect once placed if no road is there yet to autodetect from.
+          if (activeTool === TOOLS.BUILD && selectedBuildingId) {
+            setManualFacing((f) => ((f ?? 0) + 270) % 360);
+          } else {
+            rig?.pan(-0.6, 0);
+          }
+          break;
+        case 'ArrowRight':
+          if (activeTool === TOOLS.BUILD && selectedBuildingId) {
+            setManualFacing((f) => ((f ?? 0) + 90) % 360);
+          } else {
+            rig?.pan(0.6, 0);
+          }
           break;
         case 'z':
           if (e.ctrlKey) {
@@ -437,7 +485,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [game, handleUndo, handleCollectAll, handleReturnToMenu, screen, showSettings, showHelp, showRentManager, showAccounts, inspectBuildingId, activeTool]);
+  }, [game, handleUndo, handleCollectAll, handleReturnToMenu, screen, showSettings, showHelp, showRentManager, showAccounts, inspectBuildingId, activeTool, selectedBuildingId]);
 
   // ---- Derived data for panels --------------------------------------
 
@@ -571,6 +619,10 @@ export default function App() {
           onRepayLoanInFull={() => game.repayLoanInFull()}
           onEvictTenant={(tenantId) => game.evictTenant(tenantId)}
         />
+      )}
+
+      {loanPaidOffPrincipal != null && (
+        <LoanPaidOffSplash principal={loanPaidOffPrincipal} onDone={() => setLoanPaidOffPrincipal(null)} />
       )}
 
       {snap.overdrawn && snap.canUseGrant && (

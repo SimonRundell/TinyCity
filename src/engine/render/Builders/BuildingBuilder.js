@@ -111,8 +111,9 @@ export function buildBuildingMesh(buildingId, seed, level, size) {
       break;
     }
     case 'cornerShop':
-    case 'market': {
-      const h = 0.9;
+    case 'market':
+    case 'supermarket': {
+      const h = buildingId === 'supermarket' ? 1.0 : 0.9;
       const body = box(w, h, d, wallColor);
       body.position.y = h / 2;
       group.add(body);
@@ -147,8 +148,9 @@ export function buildBuildingMesh(buildingId, seed, level, size) {
     }
     case 'workshop':
     case 'office':
-    case 'factory': {
-      const h = buildingId === 'factory' ? 1.4 : 1.1;
+    case 'factory':
+    case 'shoppingMall': {
+      const h = buildingId === 'factory' ? 1.4 : buildingId === 'shoppingMall' ? 1.2 : 1.1;
       const body = box(w, h, d, wallColor);
       body.position.y = h / 2;
       group.add(body);
@@ -158,7 +160,12 @@ export function buildBuildingMesh(buildingId, seed, level, size) {
         chimney.castShadow = true;
         group.add(chimney);
       }
-      windows(group, w, h, d, buildingId === 'office' ? 2 : 1, Math.max(1, fw * 2));
+      if (buildingId === 'shoppingMall') {
+        const awning = box(w * 1.05, 0.08, d * 0.25, palette.wallRed);
+        awning.position.set(0, h * 0.7, d / 2 + 0.08);
+        group.add(awning);
+      }
+      windows(group, w, h, d, buildingId === 'office' || buildingId === 'shoppingMall' ? 2 : 1, Math.max(1, fw * 2));
       break;
     }
     case 'clinic':

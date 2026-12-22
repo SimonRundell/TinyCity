@@ -11,6 +11,7 @@ const CONTROLS = [
   ['Wheel', 'Zoom'],
   ['Q / E', 'Rotate camera 90 degrees'],
   ['W A S D or arrow keys', 'Pan'],
+  ['Left / Right arrow while placing a building', "Rotate its facing (only matters if there's no road yet to autodetect from)"],
   ['1 to 4', 'Choose tool'],
   ['C', 'Collect all rent coins at once (5% handling fee, no combo)'],
   ['Space', 'Pause'],

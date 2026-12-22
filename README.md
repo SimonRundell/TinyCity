@@ -15,9 +15,19 @@ the city tiers as population and happiness rise.
 - Procedural low-poly "table-top diorama" city with a day/night cycle, orbiting
   camera and tilt-shift-style framing.
 - Drag-to-draw roads with auto-tiled lane markings; Street and Avenue road kinds.
-- 16 building types across housing, jobs, services, utilities and decoration.
+- 19 building types across housing, jobs, services, utilities and decoration,
+  including a Supermarket (Village tier) and its bigger successor, the
+  Shopping Mall (City tier).
+- Buildings automatically face whichever adjacent side touches a road (an
+  awning, windows or doors turn to face the street); if none does yet, the
+  pending building can be rotated with the left/right arrow keys before
+  placing it, and it re-faces itself automatically once a road does reach it.
 - Tenant simulation: moving in, employment, happiness (with a plain-English
-  breakdown), rent, late payment, arrears and eviction.
+  breakdown), rent, late payment, arrears and eviction (per-building, or pick
+  off one chronically unreliable tenant from the Accounts "Tenants to watch"
+  report). A tenant who can't find a local job but whose home reaches a
+  border stub can commute out of town instead — steady income, but always a
+  worse deal than a real local job, to keep job-building construction worth it.
 - Visible traffic: commuters, shoppers and a rent-collector van drive the road
   network and queue up when a route is over capacity.
 - A scripted goal chain followed by weakness-driven generated goals, five city
@@ -29,6 +39,14 @@ the city tiers as population and happiness rise.
 - Save to `localStorage` with autosave, plus JSON export/import.
 - Low / Medium / High graphics presets, reduced-motion support, and a hidden
   debug panel.
+- Rent & Rates Manager filters the building list by dwellings vs commercial,
+  and down to a specific building type, before adjusting rates one at a time
+  or in bulk.
+- Paying off a bank loan (on schedule, or early from Accounts) triggers a
+  brief celebration: a centre-screen splash with confetti and a fanfare,
+  auto-dismissing after a few seconds.
+- The build ghost stays red — even while you hover in place waiting for cash
+  to accrue — until the tile is both buildable and affordable, then turns green.
 
 ## How to play
 
@@ -41,6 +59,7 @@ the city tiers as population and happiness rise.
 | Wheel | Zoom |
 | Q / E | Rotate the camera 90 degrees |
 | W A S D or arrow keys | Pan |
+| Left / Right arrow while placing a building | Rotate its facing (only matters if there's no road yet to autodetect from) |
 | 1 / 2 / 3 / 4 | Road / Build / Bulldoze / Inspect tool |
 | Space | Pause |
 | `?` | Help |
@@ -56,8 +75,11 @@ Tips:
   first, so watch the Power and Water overlays for amber and red plants. The Water
   Plant and Pump House cover water and sewage together.
 - Rent accrues all week. Each tenant has their own due day, so coins appear
-  gradually. Press C or the Collect all button to take every coin at once (5%
-  handling fee, no combo bonus). Click a coin for an instant,
+  gradually. Unpaid, overdue rent loses value continuously the longer it sits
+  uncollected (25% a day, smoothly, not in a jump) — the Collect all button
+  turns amber once anything's late and red once anything's in arrears, so
+  don't let it sit. Press C or the Collect all button to take every coin at
+  once (5% handling fee, no combo bonus). Click a coin for an instant,
   combo-boosted collection, or let the Depot's collector van do it slower but
   automatically.
 - A bad traffic jam shows up in the Traffic overlay and slows the collector van
@@ -154,10 +176,12 @@ sound is generated in code.
   section 3.2); the UI is usable but not polished below about 900px.
 - Overlays (traffic/happiness/power/water/noise) are deliberately simple icon
   markers rather than full heatmaps.
-- Suggested automated tests, runnable with [Vitest](https://vitest.dev) (not
-  added, per the author's testing preference): pure-logic unit tests for
-  `Sim/Economy.js` (happiness scoring, rent cycle math), `Sim/Pathfinding.js`
-  (shortest path and congestion cost), and `save/Save.js` (round-trip and
-  version-mismatch handling).
+- Automated tests, runnable with `npm test` ([Vitest](https://vitest.dev),
+  100+ tests): pure-logic unit tests for `Sim/Economy.js` (happiness scoring,
+  rent cycle math, continuous rent decay), `Sim/Tenants.js` (pay factor,
+  commuter-job fallback), `Sim/Pathfinding.js` (shortest path and congestion
+  cost), `World.js` (including road-facing autodetection), `Game.js`
+  (including the duplicate-tenant-home and duplicate-tenant-job repairs run
+  on load) and `save/Save.js` (round-trip and version-mismatch handling).
 - Stretch goals from `DESIGN.md` (photo mode, a bus line, a seasonal palette
   swap, gamepad support) are not implemented.

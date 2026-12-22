@@ -85,3 +85,61 @@ describe('border stubs', () => {
     }
   });
 });
+
+describe('building facing (autodetected from an adjacent road)', () => {
+  it('faces south (0 degrees, the model default) when the road is below the footprint', () => {
+    const world = new World(24, 48);
+    world.placeRoad(0, 2);
+    const id = world.placeBuilding(0, 0, 'cottage');
+    expect(world.buildings.get(id).facing).toBe(0);
+  });
+
+  it('faces north (180 degrees) when the road is above the footprint', () => {
+    const world = new World(24, 48);
+    world.placeRoad(0, 0);
+    const id = world.placeBuilding(0, 1, 'cottage');
+    expect(world.buildings.get(id).facing).toBe(180);
+  });
+
+  it('faces east (90 degrees) when the road is to the right of the footprint', () => {
+    const world = new World(24, 48);
+    world.placeRoad(1, 0);
+    const id = world.placeBuilding(0, 0, 'cottage');
+    expect(world.buildings.get(id).facing).toBe(90);
+  });
+
+  it('faces west (270 degrees) when the road is to the left of the footprint', () => {
+    const world = new World(24, 48);
+    world.placeRoad(0, 0);
+    const id = world.placeBuilding(1, 0, 'cottage');
+    expect(world.buildings.get(id).facing).toBe(270);
+  });
+
+  it('falls back to a manual facing when no adjacent road exists yet', () => {
+    const world = new World(24, 48);
+    const id = world.placeBuilding(10, 10, 'cottage', undefined, 180);
+    expect(world.buildings.get(id).facing).toBe(180);
+  });
+
+  it('defaults to 0 when no road and no manual facing are given', () => {
+    const world = new World(24, 48);
+    const id = world.placeBuilding(10, 10, 'cottage');
+    expect(world.buildings.get(id).facing).toBe(0);
+  });
+
+  it('re-faces a building once a road is built nearby later, via recomputeConnectivity', () => {
+    const world = new World(24, 48);
+    const id = world.placeBuilding(10, 10, 'cottage', undefined, 180); // manual facing, no road yet
+    world.placeRoad(11, 10); // road to the east, after the fact
+    world.recomputeConnectivity();
+    expect(world.buildings.get(id).facing).toBe(90);
+  });
+
+  it('keeps a manual facing untouched if still no road touches the building', () => {
+    const world = new World(24, 48);
+    const id = world.placeBuilding(10, 10, 'cottage', undefined, 180);
+    world.placeRoad(20, 20); // unrelated road elsewhere, triggers a connectivity pass
+    world.recomputeConnectivity();
+    expect(world.buildings.get(id).facing).toBe(180);
+  });
+});

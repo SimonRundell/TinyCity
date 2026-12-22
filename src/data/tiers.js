@@ -15,8 +15,8 @@ export const tiers = [
     id: 2,
     name: 'Village',
     requirement: (s) => s.population >= 20 && s.jobsBuilt.cornerShop >= 1,
-    unlocks: ['terrace', 'workshop', 'depot'],
-    unlockText: 'Terrace, Workshop, Depot, a new land plot, traffic overlay',
+    unlocks: ['terrace', 'workshop', 'depot', 'supermarket'],
+    unlockText: 'Terrace, Workshop, Supermarket, Depot, a new land plot, traffic overlay',
   },
   {
     id: 3,
@@ -36,7 +36,7 @@ export const tiers = [
     id: 5,
     name: 'City',
     requirement: (s) => s.population >= 320 && s.averageHappiness >= 60,
-    unlocks: ['tower', 'factory'],
-    unlockText: 'Tower, Factory, two new land plots',
+    unlocks: ['tower', 'factory', 'shoppingMall'],
+    unlockText: 'Tower, Factory, Shopping Mall, two new land plots',
   },
 ];

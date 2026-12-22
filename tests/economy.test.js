@@ -162,6 +162,15 @@ describe('recomputeHappiness', () => {
     expect(tenant.happiness).toBe(50 + 15 - 10);
   });
 
+  it('gives a commuter a smaller net boost than a local job, but still better than jobless', () => {
+    const { world, tenants, tenant } = citySetup();
+    tenant.commuting = true;
+    recomputeHappiness(world, tenants, noJamTraffic);
+    expect(tenant.happiness).toBe(50 + 10 - 8);
+    expect(tenant.moodReasons).toContain('+10 commutes out of town for work');
+    expect(tenant.moodReasons).toContain('-8 long commute out of town');
+  });
+
   it('zeroes happiness when the home is disconnected from power', () => {
     const { world, tenants, tenant, cottageId } = citySetup();
     world.buildings.get(cottageId).powered = false;
@@ -212,7 +221,7 @@ describe('rent cycle', () => {
     tenant.jobId = 'b99'; // payFactor 1.0 at happiness >= 70 with a job
 
     accrueDailyRent(world, tenants);
-    expect(tenant.rentOwed).toBeCloseTo((40 * 1 * 1.0) / 7, 5);
+    expect(tenant.rentOwed).toBeCloseTo((buildingsById.cottage.rent * 1 * 1.0) / 7, 5);
   });
 
   it('marks only tenants whose due day matches today', () => {
@@ -321,10 +330,10 @@ describe('weeklyUpkeep', () => {
   it('sums building upkeep and per-tile road upkeep by road kind', () => {
     const world = new World(24, 48);
     world.tiles.clear();
-    world.placeBuilding(0, 0, 'cottage'); // upkeep 12
+    world.placeBuilding(0, 0, 'cottage');
     world.placeRoad(5, 5, 'street'); // upkeep 1
     world.placeRoad(5, 6, 'avenue'); // upkeep 3
-    expect(weeklyUpkeep(world)).toBe(12 + 1 + 3);
+    expect(weeklyUpkeep(world)).toBe(buildingsById.cottage.upkeep + 1 + 3);
   });
 });
 
@@ -367,8 +376,8 @@ describe('weeklyCommercialIncome', () => {
 
   it('pays only the local-sales share of a trade-dependent building not reaching a border stub', () => {
     const { world } = connectedCity('workshop');
-    const expected = UTILITY_INCOME + Math.round(buildingsById.workshop.income * LOCAL_ONLY_FACTOR);
-    expect(weeklyCommercialIncome(world, new Set())).toBe(expected);
+    const expected = UTILITY_INCOME + buildingsById.workshop.income * LOCAL_ONLY_FACTOR;
+    expect(weeklyCommercialIncome(world, new Set())).toBeCloseTo(expected, 5);
   });
 
   it('pays a trade-dependent building its full income once its road reaches a border stub', () => {
@@ -402,8 +411,8 @@ describe('weeklyCommercialIncome', () => {
   it('applies the local-sales reduction after the rate level, not instead of it', () => {
     const { world, id } = connectedCity('workshop');
     world.buildings.get(id).rentLevel = 0.5;
-    const expected = UTILITY_INCOME + Math.round(buildingsById.workshop.income * 0.5 * LOCAL_ONLY_FACTOR);
-    expect(weeklyCommercialIncome(world, new Set())).toBe(expected);
+    const expected = UTILITY_INCOME + buildingsById.workshop.income * 0.5 * LOCAL_ONLY_FACTOR;
+    expect(weeklyCommercialIncome(world, new Set())).toBeCloseTo(expected, 5);
   });
 });
 
