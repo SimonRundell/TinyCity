@@ -1,0 +1,17 @@
+RewriteEngine On
+
+# Let real files/directories resolve normally.
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Everything else falls back to index.html so a hard refresh works.
+RewriteRule ^ index.html [L]
+
+# Never serve the runtime config file or any dotfile config.
+<FilesMatch "^\.config\.json$">
+  Require all denied
+</FilesMatch>
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>

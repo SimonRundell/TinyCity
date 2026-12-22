@@ -1,0 +1,8 @@
+{
+  "startingCash": 5000,
+  "gridStart": 24,
+  "gridMax": 48,
+  "ticksPerGameDay": 120,
+  "autosaveSeconds": 30,
+  "debug": false
+}

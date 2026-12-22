@@ -1,0 +1,154 @@
+/**
+ * Tenants.js — tenant agents: moving in, jobs, happiness, rent state.
+ * Pure data and logic, no rendering. One tenant is a plain object, never
+ * a mesh, so population can scale cheaply.
+ */
+
+import { buildingsById } from '../../data/buildings.js';
+import { nearestRoadToBuilding } from './Pathfinding.js';
+
+const FIRST_NAMES = [
+  'Alex', 'Bea', 'Cass', 'Dev', 'Elle', 'Fin', 'Gia', 'Hal', 'Isla', 'Jax',
+  'Kit', 'Lola', 'Milo', 'Nia', 'Omar', 'Pia', 'Quinn', 'Remy', 'Sam', 'Tess',
+  'Uma', 'Vik', 'Wren', 'Xan', 'Yara', 'Zed',
+  'Aaron', 'Abby', 'Adam', 'Aiden', 'Amara', 'Amber', 'Arthur', 'Ava',
+  'Bella', 'Ben', 'Blake', 'Brooke', 'Caleb', 'Cara', 'Charlie', 'Chloe',
+  'Cody', 'Daisy', 'Daniel', 'Dara', 'Dylan', 'Eden', 'Eli', 'Ella',
+  'Ethan', 'Eva', 'Felix', 'Freya', 'George', 'Grace', 'Hannah', 'Harry',
+  'Hazel', 'Henry', 'Hugo', 'Iris', 'Isaac', 'Jack', 'Jade', 'Jamie',
+  'Jasper', 'Jenna', 'Joel', 'Josh', 'Julia', 'Kai', 'Leo', 'Liam',
+  'Lily', 'Logan', 'Lucas', 'Lucy', 'Maeve', 'Max', 'Maya', 'Mia',
+  'Nathan', 'Noah', 'Olive', 'Oscar', 'Parker', 'Riley', 'Robin', 'Rory',
+  'Ruby', 'Sasha', 'Scarlett', 'Theo', 'Toby', 'Violet', 'Will', 'Zoe'
+];
+
+let nextTenantId = 1;
+let nextDueDay = 0;
+
+export class TenantSystem {
+  constructor() {
+    /** @type {Map<string, object>} */
+    this.tenants = new Map();
+  }
+
+  /** @returns {object} snapshot-friendly tenant record. */
+  createTenant(homeId) {
+    const id = `t${nextTenantId++}`;
+    const name = FIRST_NAMES[Math.floor(Math.random() * FIRST_NAMES.length)];
+    const tenant = {
+      id,
+      name,
+      homeId,
+      jobId: null,
+      happiness: 60,
+      rentOwed: 0,
+      lateDays: 0,
+      commuteMinutes: 0,
+      moodReasons: [],
+      daysWithoutJob: 0,
+      inArrears: false,
+      arrearsDays: 0,
+      // Each tenant pays on their own day of the week (0..6), spread evenly.
+      dueDay: nextDueDay++ % 7,
+      rentDue: false,
+    };
+    this.tenants.set(id, tenant);
+    return tenant;
+  }
+
+  removeTenant(id) {
+    this.tenants.delete(id);
+  }
+
+  /**
+   * Attempts to move a new tenant into any connected home with a free slot.
+   * @param {import('../World.js').World} world
+   * @returns {string|null} new tenant id, or null if no room.
+   */
+  tryMoveIn(world) {
+    const candidates = [];
+    for (const b of world.buildings.values()) {
+      const def = buildingsById[b.buildingId];
+      if (def.category !== 'housing') continue;
+      if (!b.connected || !b.powered || !b.watered) continue;
+      if (b.tenantIds.length >= def.capacity) continue;
+      candidates.push(b);
+    }
+    if (candidates.length === 0) return null;
+    // Weight towards cheaper rent: a home at half standard rent is far more
+    // attractive than one at 1.5x, modelling demand sensitivity to price.
+    const weights = candidates.map((b) => 1 / (b.rentLevel ?? 1) ** 2);
+    const totalWeight = weights.reduce((s, w) => s + w, 0);
+    let roll = Math.random() * totalWeight;
+    let home = candidates[candidates.length - 1];
+    for (let i = 0; i < candidates.length; i++) {
+      roll -= weights[i];
+      if (roll <= 0) {
+        home = candidates[i];
+        break;
+      }
+    }
+    const tenant = this.createTenant(home.id);
+    home.tenantIds.push(tenant.id);
+    return tenant.id;
+  }
+
+  /** Assigns jobless tenants to any workplace with a free slot and road access. */
+  assignJobs(world) {
+    const jobless = Array.from(this.tenants.values()).filter((t) => !t.jobId);
+    if (jobless.length === 0) return;
+    const workplaces = [];
+    for (const b of world.buildings.values()) {
+      const def = buildingsById[b.buildingId];
+      if (def.category !== 'jobs' && def.category !== 'utility') continue;
+      if (!b.connected || !b.powered || !b.watered) continue;
+      const free = def.capacity - b.jobTenantIds.length;
+      if (free > 0) workplaces.push({ building: b, free });
+    }
+    for (const tenant of jobless) {
+      const home = world.buildings.get(tenant.homeId);
+      if (!home) continue;
+      const wp = workplaces.find((w) => w.free > 0);
+      if (!wp) {
+        tenant.daysWithoutJob += 1;
+        continue;
+      }
+      tenant.jobId = wp.building.id;
+      wp.building.jobTenantIds.push(tenant.id);
+      wp.free -= 1;
+      tenant.daysWithoutJob = 0;
+      const homeRoad = nearestRoadToBuilding(world, home);
+      const jobRoad = nearestRoadToBuilding(world, wp.building);
+      tenant.commuteMinutes = homeRoad && jobRoad ? 20 : 45;
+    }
+  }
+
+  /** Gives tenants from older saves a due day and due flag, spread evenly. */
+  backfillRentDays() {
+    let i = 0;
+    for (const t of this.tenants.values()) {
+      if (t.dueDay == null) t.dueDay = i++ % 7;
+      if (t.rentDue == null) t.rentDue = false;
+    }
+  }
+
+  /** Removes a tenant from their job (building bulldozed or disconnected). */
+  releaseJob(tenant) {
+    tenant.jobId = null;
+    tenant.commuteMinutes = 0;
+  }
+
+  /**
+   * Fraction of full rent a tenant pays. Zero when the home is cut off.
+   * @param {object} tenant
+   * @param {object} [home] the tenant's home building, to check road, power and water
+   */
+  payFactor(tenant, home) {
+    if (home && (!home.connected || !home.powered || !home.watered)) return 0;
+    if (tenant.happiness >= 70 && tenant.jobId) return 1.0;
+    if (tenant.happiness >= 40 && tenant.jobId) return 0.85;
+    if (tenant.happiness < 40 && tenant.jobId) return 0.5;
+    if (!tenant.jobId) return 0.35;
+    return 0;
+  }
+}

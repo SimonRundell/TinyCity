@@ -1,0 +1,2743 @@
+{
+  "version": 1,
+  "savedAt": 1797592965019,
+  "world": {
+    "size": 24,
+    "maxSize": 48,
+    "tiles": [
+      [
+        "2,10",
+        {
+          "type": 3,
+          "natureSeed": 80
+        }
+      ],
+      [
+        "7,7",
+        {
+          "type": 3,
+          "natureSeed": 53
+        }
+      ],
+      [
+        "8,11",
+        {
+          "type": 3,
+          "natureSeed": 111
+        }
+      ],
+      [
+        "8,23",
+        {
+          "type": 3,
+          "natureSeed": 177
+        }
+      ],
+      [
+        "9,9",
+        {
+          "type": 3,
+          "natureSeed": 642
+        }
+      ],
+      [
+        "9,22",
+        {
+          "type": 3,
+          "natureSeed": 93
+        }
+      ],
+      [
+        "11,6",
+        {
+          "type": 3,
+          "natureSeed": 105
+        }
+      ],
+      [
+        "11,16",
+        {
+          "type": 3,
+          "natureSeed": 888
+        }
+      ],
+      [
+        "12,18",
+        {
+          "type": 3,
+          "natureSeed": 896
+        }
+      ],
+      [
+        "14,7",
+        {
+          "type": 3,
+          "natureSeed": 172
+        }
+      ],
+      [
+        "14,10",
+        {
+          "type": 3,
+          "natureSeed": 327
+        }
+      ],
+      [
+        "15,6",
+        {
+          "type": 3,
+          "natureSeed": 192
+        }
+      ],
+      [
+        "16,5",
+        {
+          "type": 3,
+          "natureSeed": 55
+        }
+      ],
+      [
+        "16,8",
+        {
+          "type": 3,
+          "natureSeed": 416
+        }
+      ],
+      [
+        "17,23",
+        {
+          "type": 3,
+          "natureSeed": 747
+        }
+      ],
+      [
+        "18,4",
+        {
+          "type": 3,
+          "natureSeed": 359
+        }
+      ],
+      [
+        "22,0",
+        {
+          "type": 3,
+          "natureSeed": 502
+        }
+      ],
+      [
+        "12,8",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "12,9",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "12,10",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "12,11",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "12,12",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "12,7",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "12,6",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "12,5",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "12,4",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "13,4",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "14,4",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "15,4",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "17,9",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "13,12",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "14,12",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "15,12",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "16,12",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "17,12",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "17,11",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "17,10",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "17,8",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "17,7",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "17,6",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "17,5",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "16,4",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "17,4",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "13,11",
+        {
+          "type": 2,
+          "buildingId": "cottage",
+          "rootX": 13,
+          "rootZ": 11
+        }
+      ],
+      [
+        "14,11",
+        {
+          "type": 2,
+          "buildingId": "cottage",
+          "rootX": 14,
+          "rootZ": 11
+        }
+      ],
+      [
+        "16,11",
+        {
+          "type": 2,
+          "buildingId": "cornerShop",
+          "rootX": 16,
+          "rootZ": 11
+        }
+      ],
+      [
+        "15,11",
+        {
+          "type": 2,
+          "buildingId": "cottage",
+          "rootX": 15,
+          "rootZ": 11
+        }
+      ],
+      [
+        "14,13",
+        {
+          "type": 2,
+          "buildingId": "cottage",
+          "rootX": 14,
+          "rootZ": 13
+        }
+      ],
+      [
+        "15,13",
+        {
+          "type": 2,
+          "buildingId": "cottage",
+          "rootX": 15,
+          "rootZ": 13
+        }
+      ],
+      [
+        "16,13",
+        {
+          "type": 2,
+          "buildingId": "cottage",
+          "rootX": 16,
+          "rootZ": 13
+        }
+      ],
+      [
+        "13,10",
+        {
+          "type": 2,
+          "buildingId": "cottage",
+          "rootX": 13,
+          "rootZ": 10
+        }
+      ],
+      [
+        "13,13",
+        {
+          "type": 2,
+          "buildingId": "cottage",
+          "rootX": 13,
+          "rootZ": 13
+        }
+      ],
+      [
+        "12,13",
+        {
+          "type": 2,
+          "buildingId": "cottage",
+          "rootX": 12,
+          "rootZ": 13
+        }
+      ],
+      [
+        "11,12",
+        {
+          "type": 2,
+          "buildingId": "cottage",
+          "rootX": 11,
+          "rootZ": 12
+        }
+      ],
+      [
+        "13,9",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "14,9",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "15,9",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "16,9",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "17,13",
+        {
+          "type": 2,
+          "buildingId": "cornerShop",
+          "rootX": 17,
+          "rootZ": 13
+        }
+      ],
+      [
+        "12,14",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "13,14",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "14,14",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "15,14",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "16,14",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "17,14",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "18,14",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "18,13",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "18,12",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "13,8",
+        {
+          "type": 2,
+          "buildingId": "cottage",
+          "rootX": 13,
+          "rootZ": 8
+        }
+      ],
+      [
+        "12,15",
+        {
+          "type": 2,
+          "buildingId": "cottage",
+          "rootX": 12,
+          "rootZ": 15
+        }
+      ],
+      [
+        "14,8",
+        {
+          "type": 2,
+          "buildingId": "workshop",
+          "rootX": 14,
+          "rootZ": 8
+        }
+      ],
+      [
+        "15,8",
+        {
+          "type": 2,
+          "buildingId": "workshop",
+          "rootX": 14,
+          "rootZ": 8
+        }
+      ],
+      [
+        "17,15",
+        {
+          "type": 2,
+          "buildingId": "workshop",
+          "rootX": 17,
+          "rootZ": 15
+        }
+      ],
+      [
+        "18,15",
+        {
+          "type": 2,
+          "buildingId": "workshop",
+          "rootX": 17,
+          "rootZ": 15
+        }
+      ],
+      [
+        "13,5",
+        {
+          "type": 2,
+          "buildingId": "depot",
+          "rootX": 13,
+          "rootZ": 5
+        }
+      ],
+      [
+        "13,6",
+        {
+          "type": 2,
+          "buildingId": "depot",
+          "rootX": 13,
+          "rootZ": 5
+        }
+      ],
+      [
+        "14,5",
+        {
+          "type": 2,
+          "buildingId": "depot",
+          "rootX": 13,
+          "rootZ": 5
+        }
+      ],
+      [
+        "14,6",
+        {
+          "type": 2,
+          "buildingId": "depot",
+          "rootX": 13,
+          "rootZ": 5
+        }
+      ],
+      [
+        "18,5",
+        {
+          "type": 2,
+          "buildingId": "depot",
+          "rootX": 18,
+          "rootZ": 5
+        }
+      ],
+      [
+        "18,6",
+        {
+          "type": 2,
+          "buildingId": "depot",
+          "rootX": 18,
+          "rootZ": 5
+        }
+      ],
+      [
+        "19,5",
+        {
+          "type": 2,
+          "buildingId": "depot",
+          "rootX": 18,
+          "rootZ": 5
+        }
+      ],
+      [
+        "19,6",
+        {
+          "type": 2,
+          "buildingId": "depot",
+          "rootX": 18,
+          "rootZ": 5
+        }
+      ],
+      [
+        "15,15",
+        {
+          "type": 2,
+          "buildingId": "depot",
+          "rootX": 15,
+          "rootZ": 15
+        }
+      ],
+      [
+        "15,16",
+        {
+          "type": 2,
+          "buildingId": "depot",
+          "rootX": 15,
+          "rootZ": 15
+        }
+      ],
+      [
+        "16,15",
+        {
+          "type": 2,
+          "buildingId": "depot",
+          "rootX": 15,
+          "rootZ": 15
+        }
+      ],
+      [
+        "16,16",
+        {
+          "type": 2,
+          "buildingId": "depot",
+          "rootX": 15,
+          "rootZ": 15
+        }
+      ],
+      [
+        "14,15",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "14,16",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "14,17",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "14,18",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "14,19",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "14,20",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "14,21",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "11,5",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "10,5",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "9,5",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "8,5",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "7,5",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "6,5",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "5,5",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "5,6",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "5,7",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "5,8",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "5,9",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "5,10",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "5,11",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "5,12",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "5,13",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "5,14",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "5,15",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "5,16",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "5,17",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "5,18",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "5,19",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "5,20",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "6,20",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "7,20",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "8,20",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "9,20",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "10,20",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "11,20",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "12,20",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "13,20",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "11,14",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "10,14",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "9,14",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "8,14",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "7,14",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "6,14",
+        {
+          "type": 1,
+          "roadKind": "street"
+        }
+      ],
+      [
+        "6,15",
+        {
+          "type": 2,
+          "buildingId": "terrace",
+          "rootX": 6,
+          "rootZ": 15
+        }
+      ],
+      [
+        "7,15",
+        {
+          "type": 2,
+          "buildingId": "terrace",
+          "rootX": 6,
+          "rootZ": 15
+        }
+      ],
+      [
+        "8,15",
+        {
+          "type": 2,
+          "buildingId": "terrace",
+          "rootX": 8,
+          "rootZ": 15
+        }
+      ],
+      [
+        "9,15",
+        {
+          "type": 2,
+          "buildingId": "terrace",
+          "rootX": 8,
+          "rootZ": 15
+        }
+      ],
+      [
+        "10,15",
+        {
+          "type": 2,
+          "buildingId": "terrace",
+          "rootX": 10,
+          "rootZ": 15
+        }
+      ],
+      [
+        "11,15",
+        {
+          "type": 2,
+          "buildingId": "terrace",
+          "rootX": 10,
+          "rootZ": 15
+        }
+      ],
+      [
+        "6,13",
+        {
+          "type": 2,
+          "buildingId": "terrace",
+          "rootX": 6,
+          "rootZ": 13
+        }
+      ],
+      [
+        "7,13",
+        {
+          "type": 2,
+          "buildingId": "terrace",
+          "rootX": 6,
+          "rootZ": 13
+        }
+      ],
+      [
+        "8,13",
+        {
+          "type": 2,
+          "buildingId": "terrace",
+          "rootX": 8,
+          "rootZ": 13
+        }
+      ],
+      [
+        "9,13",
+        {
+          "type": 2,
+          "buildingId": "terrace",
+          "rootX": 8,
+          "rootZ": 13
+        }
+      ],
+      [
+        "10,13",
+        {
+          "type": 2,
+          "buildingId": "terrace",
+          "rootX": 10,
+          "rootZ": 13
+        }
+      ],
+      [
+        "11,13",
+        {
+          "type": 2,
+          "buildingId": "terrace",
+          "rootX": 10,
+          "rootZ": 13
+        }
+      ],
+      [
+        "19,12",
+        {
+          "type": 2,
+          "buildingId": "terrace",
+          "rootX": 19,
+          "rootZ": 12
+        }
+      ],
+      [
+        "20,12",
+        {
+          "type": 2,
+          "buildingId": "terrace",
+          "rootX": 19,
+          "rootZ": 12
+        }
+      ],
+      [
+        "13,15",
+        {
+          "type": 2,
+          "buildingId": "marketStall",
+          "rootX": 13,
+          "rootZ": 15
+        }
+      ],
+      [
+        "11,11",
+        {
+          "type": 2,
+          "buildingId": "marketStall",
+          "rootX": 11,
+          "rootZ": 11
+        }
+      ]
+    ],
+    "buildings": [
+      [
+        "b1",
+        {
+          "id": "b1",
+          "buildingId": "cottage",
+          "x": 13,
+          "z": 11,
+          "w": 1,
+          "h": 1,
+          "seed": 229,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [
+            "t2",
+            "t4"
+          ],
+          "jobTenantIds": [],
+          "powered": true,
+          "rentLevel": 1
+        }
+      ],
+      [
+        "b2",
+        {
+          "id": "b2",
+          "buildingId": "cottage",
+          "x": 14,
+          "z": 11,
+          "w": 1,
+          "h": 1,
+          "seed": 726,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [
+            "t3",
+            "t5"
+          ],
+          "jobTenantIds": [],
+          "powered": true,
+          "rentLevel": 1
+        }
+      ],
+      [
+        "b3",
+        {
+          "id": "b3",
+          "buildingId": "cornerShop",
+          "x": 16,
+          "z": 11,
+          "w": 1,
+          "h": 1,
+          "seed": 789,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [],
+          "jobTenantIds": [
+            "t2",
+            "t3",
+            "t4"
+          ],
+          "powered": true,
+          "rentLevel": null
+        }
+      ],
+      [
+        "b4",
+        {
+          "id": "b4",
+          "buildingId": "cottage",
+          "x": 15,
+          "z": 11,
+          "w": 1,
+          "h": 1,
+          "seed": 953,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [
+            "t9",
+            "t26"
+          ],
+          "jobTenantIds": [],
+          "powered": true,
+          "rentLevel": 1
+        }
+      ],
+      [
+        "b5",
+        {
+          "id": "b5",
+          "buildingId": "cottage",
+          "x": 14,
+          "z": 13,
+          "w": 1,
+          "h": 1,
+          "seed": 663,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [
+            "t7",
+            "t22"
+          ],
+          "jobTenantIds": [],
+          "powered": true,
+          "rentLevel": 1
+        }
+      ],
+      [
+        "b6",
+        {
+          "id": "b6",
+          "buildingId": "cottage",
+          "x": 15,
+          "z": 13,
+          "w": 1,
+          "h": 1,
+          "seed": 732,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [
+            "t15",
+            "t20"
+          ],
+          "jobTenantIds": [],
+          "powered": true,
+          "rentLevel": 1
+        }
+      ],
+      [
+        "b7",
+        {
+          "id": "b7",
+          "buildingId": "cottage",
+          "x": 16,
+          "z": 13,
+          "w": 1,
+          "h": 1,
+          "seed": 353,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [
+            "t6",
+            "t10"
+          ],
+          "jobTenantIds": [],
+          "powered": true,
+          "rentLevel": 1
+        }
+      ],
+      [
+        "b8",
+        {
+          "id": "b8",
+          "buildingId": "cottage",
+          "x": 13,
+          "z": 10,
+          "w": 1,
+          "h": 1,
+          "seed": 561,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [
+            "t16",
+            "t21"
+          ],
+          "jobTenantIds": [],
+          "powered": true,
+          "rentLevel": 1
+        }
+      ],
+      [
+        "b9",
+        {
+          "id": "b9",
+          "buildingId": "cottage",
+          "x": 13,
+          "z": 13,
+          "w": 1,
+          "h": 1,
+          "seed": 849,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [
+            "t8",
+            "t12"
+          ],
+          "jobTenantIds": [],
+          "powered": true,
+          "rentLevel": 1
+        }
+      ],
+      [
+        "b10",
+        {
+          "id": "b10",
+          "buildingId": "cottage",
+          "x": 12,
+          "z": 13,
+          "w": 1,
+          "h": 1,
+          "seed": 198,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [
+            "t17",
+            "t25"
+          ],
+          "jobTenantIds": [],
+          "powered": true,
+          "rentLevel": 1
+        }
+      ],
+      [
+        "b11",
+        {
+          "id": "b11",
+          "buildingId": "cottage",
+          "x": 11,
+          "z": 12,
+          "w": 1,
+          "h": 1,
+          "seed": 661,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [
+            "t13",
+            "t18"
+          ],
+          "jobTenantIds": [],
+          "powered": true,
+          "rentLevel": 1
+        }
+      ],
+      [
+        "b13",
+        {
+          "id": "b13",
+          "buildingId": "cornerShop",
+          "x": 17,
+          "z": 13,
+          "w": 1,
+          "h": 1,
+          "seed": 642,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [],
+          "jobTenantIds": [
+            "t5",
+            "t6",
+            "t7"
+          ],
+          "powered": true,
+          "rentLevel": null
+        }
+      ],
+      [
+        "b14",
+        {
+          "id": "b14",
+          "buildingId": "cottage",
+          "x": 13,
+          "z": 8,
+          "w": 1,
+          "h": 1,
+          "seed": 600,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [
+            "t14",
+            "t19"
+          ],
+          "jobTenantIds": [],
+          "powered": true,
+          "rentLevel": 1
+        }
+      ],
+      [
+        "b15",
+        {
+          "id": "b15",
+          "buildingId": "cottage",
+          "x": 12,
+          "z": 15,
+          "w": 1,
+          "h": 1,
+          "seed": 861,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [
+            "t23",
+            "t24"
+          ],
+          "jobTenantIds": [],
+          "powered": true,
+          "rentLevel": 1
+        }
+      ],
+      [
+        "b16",
+        {
+          "id": "b16",
+          "buildingId": "workshop",
+          "x": 14,
+          "z": 8,
+          "w": 2,
+          "h": 1,
+          "seed": 311,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [],
+          "jobTenantIds": [
+            "t8",
+            "t9",
+            "t10",
+            "t12",
+            "t13",
+            "t14",
+            "t15",
+            "t16"
+          ],
+          "powered": true,
+          "rentLevel": null
+        }
+      ],
+      [
+        "b17",
+        {
+          "id": "b17",
+          "buildingId": "workshop",
+          "x": 17,
+          "z": 15,
+          "w": 2,
+          "h": 1,
+          "seed": 871,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [],
+          "jobTenantIds": [
+            "t17",
+            "t18",
+            "t19",
+            "t20",
+            "t21",
+            "t22",
+            "t23",
+            "t24"
+          ],
+          "powered": true,
+          "rentLevel": null
+        }
+      ],
+      [
+        "b18",
+        {
+          "id": "b18",
+          "buildingId": "depot",
+          "x": 13,
+          "z": 5,
+          "w": 2,
+          "h": 2,
+          "seed": 415,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [],
+          "jobTenantIds": [],
+          "powered": true,
+          "rentLevel": null
+        }
+      ],
+      [
+        "b19",
+        {
+          "id": "b19",
+          "buildingId": "depot",
+          "x": 18,
+          "z": 5,
+          "w": 2,
+          "h": 2,
+          "seed": 440,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [],
+          "jobTenantIds": [],
+          "powered": true,
+          "rentLevel": null
+        }
+      ],
+      [
+        "b20",
+        {
+          "id": "b20",
+          "buildingId": "depot",
+          "x": 15,
+          "z": 15,
+          "w": 2,
+          "h": 2,
+          "seed": 491,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [],
+          "jobTenantIds": [],
+          "powered": true,
+          "rentLevel": null
+        }
+      ],
+      [
+        "b21",
+        {
+          "id": "b21",
+          "buildingId": "terrace",
+          "x": 6,
+          "z": 15,
+          "w": 2,
+          "h": 1,
+          "seed": 191,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [
+            "t27",
+            "t32"
+          ],
+          "jobTenantIds": [],
+          "powered": true,
+          "rentLevel": 1
+        }
+      ],
+      [
+        "b22",
+        {
+          "id": "b22",
+          "buildingId": "terrace",
+          "x": 8,
+          "z": 15,
+          "w": 2,
+          "h": 1,
+          "seed": 758,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [
+            "t29"
+          ],
+          "jobTenantIds": [],
+          "powered": true,
+          "rentLevel": 1
+        }
+      ],
+      [
+        "b23",
+        {
+          "id": "b23",
+          "buildingId": "terrace",
+          "x": 10,
+          "z": 15,
+          "w": 2,
+          "h": 1,
+          "seed": 63,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [
+            "t33",
+            "t36",
+            "t42"
+          ],
+          "jobTenantIds": [],
+          "powered": true,
+          "rentLevel": 1
+        }
+      ],
+      [
+        "b24",
+        {
+          "id": "b24",
+          "buildingId": "terrace",
+          "x": 6,
+          "z": 13,
+          "w": 2,
+          "h": 1,
+          "seed": 509,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [
+            "t34",
+            "t37",
+            "t41",
+            "t43"
+          ],
+          "jobTenantIds": [],
+          "powered": true,
+          "rentLevel": 1
+        }
+      ],
+      [
+        "b25",
+        {
+          "id": "b25",
+          "buildingId": "terrace",
+          "x": 8,
+          "z": 13,
+          "w": 2,
+          "h": 1,
+          "seed": 836,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [
+            "t31",
+            "t35",
+            "t39"
+          ],
+          "jobTenantIds": [],
+          "powered": true,
+          "rentLevel": 1
+        }
+      ],
+      [
+        "b26",
+        {
+          "id": "b26",
+          "buildingId": "terrace",
+          "x": 10,
+          "z": 13,
+          "w": 2,
+          "h": 1,
+          "seed": 663,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [
+            "t28",
+            "t30",
+            "t38"
+          ],
+          "jobTenantIds": [],
+          "powered": true,
+          "rentLevel": 1
+        }
+      ],
+      [
+        "b27",
+        {
+          "id": "b27",
+          "buildingId": "terrace",
+          "x": 19,
+          "z": 12,
+          "w": 2,
+          "h": 1,
+          "seed": 683,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [
+            "t40",
+            "t44",
+            "t45"
+          ],
+          "jobTenantIds": [],
+          "powered": true,
+          "rentLevel": 1
+        }
+      ],
+      [
+        "b28",
+        {
+          "id": "b28",
+          "buildingId": "marketStall",
+          "x": 13,
+          "z": 15,
+          "w": 1,
+          "h": 1,
+          "seed": 326,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [],
+          "jobTenantIds": [
+            "t25",
+            "t26"
+          ],
+          "powered": true,
+          "rentLevel": null
+        }
+      ],
+      [
+        "b29",
+        {
+          "id": "b29",
+          "buildingId": "marketStall",
+          "x": 11,
+          "z": 11,
+          "w": 1,
+          "h": 1,
+          "seed": 200,
+          "connected": true,
+          "level": 1,
+          "tenantIds": [],
+          "jobTenantIds": [
+            "t27",
+            "t28"
+          ],
+          "powered": true,
+          "rentLevel": null
+        }
+      ]
+    ],
+    "nextBuildingId": 30,
+    "unlockedPlots": [
+      "0,0"
+    ]
+  },
+  "tenants": [
+    [
+      "t2",
+      {
+        "id": "t2",
+        "name": "Gia",
+        "homeId": "b1",
+        "jobId": "b3",
+        "happiness": 61,
+        "rentOwed": 18.214285714285715,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-12 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t3",
+      {
+        "id": "t3",
+        "name": "Bea",
+        "homeId": "b2",
+        "jobId": "b3",
+        "happiness": 61,
+        "rentOwed": 18.214285714285715,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-12 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t4",
+      {
+        "id": "t4",
+        "name": "Jax",
+        "homeId": "b1",
+        "jobId": "b3",
+        "happiness": 61,
+        "rentOwed": 18.214285714285715,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-12 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t5",
+      {
+        "id": "t5",
+        "name": "Pia",
+        "homeId": "b2",
+        "jobId": "b13",
+        "happiness": 61,
+        "rentOwed": 18.214285714285715,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-12 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t6",
+      {
+        "id": "t6",
+        "name": "Wren",
+        "homeId": "b7",
+        "jobId": "b13",
+        "happiness": 67,
+        "rentOwed": 18.214285714285715,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-6 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t7",
+      {
+        "id": "t7",
+        "name": "Hal",
+        "homeId": "b5",
+        "jobId": "b13",
+        "happiness": 67,
+        "rentOwed": 18.214285714285715,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-6 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t8",
+      {
+        "id": "t8",
+        "name": "Omar",
+        "homeId": "b9",
+        "jobId": "b16",
+        "happiness": 67,
+        "rentOwed": 18.214285714285715,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-6 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t9",
+      {
+        "id": "t9",
+        "name": "Isla",
+        "homeId": "b4",
+        "jobId": "b16",
+        "happiness": 61,
+        "rentOwed": 18.214285714285715,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-12 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t10",
+      {
+        "id": "t10",
+        "name": "Lola",
+        "homeId": "b7",
+        "jobId": "b16",
+        "happiness": 67,
+        "rentOwed": 18.214285714285715,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-6 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t12",
+      {
+        "id": "t12",
+        "name": "Hal",
+        "homeId": "b9",
+        "jobId": "b16",
+        "happiness": 67,
+        "rentOwed": 18.214285714285715,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-6 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t13",
+      {
+        "id": "t13",
+        "name": "Wren",
+        "homeId": "b11",
+        "jobId": "b16",
+        "happiness": 67,
+        "rentOwed": 18.214285714285715,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-6 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t14",
+      {
+        "id": "t14",
+        "name": "Omar",
+        "homeId": "b14",
+        "jobId": "b16",
+        "happiness": 67,
+        "rentOwed": 14.57142857142857,
+        "lateDays": 0,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-6 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t15",
+      {
+        "id": "t15",
+        "name": "Milo",
+        "homeId": "b6",
+        "jobId": "b16",
+        "happiness": 67,
+        "rentOwed": 18.214285714285715,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-6 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t16",
+      {
+        "id": "t16",
+        "name": "Zed",
+        "homeId": "b8",
+        "jobId": "b16",
+        "happiness": 67,
+        "rentOwed": 18.214285714285715,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-6 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t17",
+      {
+        "id": "t17",
+        "name": "Jax",
+        "homeId": "b10",
+        "jobId": "b17",
+        "happiness": 73,
+        "rentOwed": 21.42857142857143,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t18",
+      {
+        "id": "t18",
+        "name": "Dev",
+        "homeId": "b11",
+        "jobId": "b17",
+        "happiness": 67,
+        "rentOwed": 18.214285714285715,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-6 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t19",
+      {
+        "id": "t19",
+        "name": "Pia",
+        "homeId": "b14",
+        "jobId": "b17",
+        "happiness": 67,
+        "rentOwed": 14.57142857142857,
+        "lateDays": 0,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-6 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t20",
+      {
+        "id": "t20",
+        "name": "Cass",
+        "homeId": "b6",
+        "jobId": "b17",
+        "happiness": 67,
+        "rentOwed": 18.214285714285715,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-6 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t21",
+      {
+        "id": "t21",
+        "name": "Fin",
+        "homeId": "b8",
+        "jobId": "b17",
+        "happiness": 67,
+        "rentOwed": 18.214285714285715,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-6 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t22",
+      {
+        "id": "t22",
+        "name": "Lola",
+        "homeId": "b5",
+        "jobId": "b17",
+        "happiness": 67,
+        "rentOwed": 18.214285714285715,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-6 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t23",
+      {
+        "id": "t23",
+        "name": "Zed",
+        "homeId": "b15",
+        "jobId": "b17",
+        "happiness": 73,
+        "rentOwed": 21.42857142857143,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t24",
+      {
+        "id": "t24",
+        "name": "Gia",
+        "homeId": "b15",
+        "jobId": "b17",
+        "happiness": 73,
+        "rentOwed": 21.42857142857143,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t25",
+      {
+        "id": "t25",
+        "name": "Lola",
+        "homeId": "b10",
+        "jobId": "b28",
+        "happiness": 73,
+        "rentOwed": 11.214285714285715,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t26",
+      {
+        "id": "t26",
+        "name": "Fin",
+        "homeId": "b4",
+        "jobId": "b28",
+        "happiness": 61,
+        "rentOwed": 10.357142857142858,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-12 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t27",
+      {
+        "id": "t27",
+        "name": "Nia",
+        "homeId": "b21",
+        "jobId": "b29",
+        "happiness": 73,
+        "rentOwed": 11.722321428571428,
+        "lateDays": 2,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t28",
+      {
+        "id": "t28",
+        "name": "Xan",
+        "homeId": "b26",
+        "jobId": "b29",
+        "happiness": 73,
+        "rentOwed": 10.653571428571428,
+        "lateDays": 1,
+        "commuteMinutes": 20,
+        "moodReasons": [
+          "+15 has a job",
+          "+5 short commute",
+          "+8 shop nearby",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 0,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t29",
+      {
+        "id": "t29",
+        "name": "Dev",
+        "homeId": "b22",
+        "jobId": null,
+        "happiness": 53,
+        "rentOwed": 8.19375,
+        "lateDays": 2,
+        "commuteMinutes": 0,
+        "moodReasons": [
+          "no job",
+          "+8 shop nearby",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 40,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t30",
+      {
+        "id": "t30",
+        "name": "Vik",
+        "homeId": "b26",
+        "jobId": null,
+        "happiness": 53,
+        "rentOwed": 7.125,
+        "lateDays": 1,
+        "commuteMinutes": 0,
+        "moodReasons": [
+          "no job",
+          "+8 shop nearby",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 38,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t31",
+      {
+        "id": "t31",
+        "name": "Bea",
+        "homeId": "b25",
+        "jobId": null,
+        "happiness": 53,
+        "rentOwed": 7.125,
+        "lateDays": 1,
+        "commuteMinutes": 0,
+        "moodReasons": [
+          "no job",
+          "+8 shop nearby",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 36,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t32",
+      {
+        "id": "t32",
+        "name": "Uma",
+        "homeId": "b21",
+        "jobId": null,
+        "happiness": 53,
+        "rentOwed": 8.19375,
+        "lateDays": 2,
+        "commuteMinutes": 0,
+        "moodReasons": [
+          "no job",
+          "+8 shop nearby",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 29,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t33",
+      {
+        "id": "t33",
+        "name": "Quinn",
+        "homeId": "b23",
+        "jobId": null,
+        "happiness": 53,
+        "rentOwed": 7.125,
+        "lateDays": 1,
+        "commuteMinutes": 0,
+        "moodReasons": [
+          "no job",
+          "+8 shop nearby",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 24,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t34",
+      {
+        "id": "t34",
+        "name": "Cass",
+        "homeId": "b24",
+        "jobId": null,
+        "happiness": 53,
+        "rentOwed": 8.19375,
+        "lateDays": 2,
+        "commuteMinutes": 0,
+        "moodReasons": [
+          "no job",
+          "+8 shop nearby",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 22,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t35",
+      {
+        "id": "t35",
+        "name": "Wren",
+        "homeId": "b25",
+        "jobId": null,
+        "happiness": 53,
+        "rentOwed": 7.125,
+        "lateDays": 1,
+        "commuteMinutes": 0,
+        "moodReasons": [
+          "no job",
+          "+8 shop nearby",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 21,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t36",
+      {
+        "id": "t36",
+        "name": "Gia",
+        "homeId": "b23",
+        "jobId": null,
+        "happiness": 53,
+        "rentOwed": 7.125,
+        "lateDays": 1,
+        "commuteMinutes": 0,
+        "moodReasons": [
+          "no job",
+          "+8 shop nearby",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 19,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t37",
+      {
+        "id": "t37",
+        "name": "Xan",
+        "homeId": "b24",
+        "jobId": null,
+        "happiness": 53,
+        "rentOwed": 8.19375,
+        "lateDays": 2,
+        "commuteMinutes": 0,
+        "moodReasons": [
+          "no job",
+          "+8 shop nearby",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 17,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t38",
+      {
+        "id": "t38",
+        "name": "Yara",
+        "homeId": "b26",
+        "jobId": null,
+        "happiness": 53,
+        "rentOwed": 7.125,
+        "lateDays": 1,
+        "commuteMinutes": 0,
+        "moodReasons": [
+          "no job",
+          "+8 shop nearby",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 14,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t39",
+      {
+        "id": "t39",
+        "name": "Fin",
+        "homeId": "b25",
+        "jobId": null,
+        "happiness": 53,
+        "rentOwed": 7.125,
+        "lateDays": 1,
+        "commuteMinutes": 0,
+        "moodReasons": [
+          "no job",
+          "+8 shop nearby",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 12,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t40",
+      {
+        "id": "t40",
+        "name": "Bea",
+        "homeId": "b27",
+        "jobId": null,
+        "happiness": 47,
+        "rentOwed": 7.125,
+        "lateDays": 1,
+        "commuteMinutes": 0,
+        "moodReasons": [
+          "no job",
+          "+8 shop nearby",
+          "-6 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 11,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t41",
+      {
+        "id": "t41",
+        "name": "Dev",
+        "homeId": "b24",
+        "jobId": null,
+        "happiness": 53,
+        "rentOwed": 8.19375,
+        "lateDays": 2,
+        "commuteMinutes": 0,
+        "moodReasons": [
+          "no job",
+          "+8 shop nearby",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 10,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t42",
+      {
+        "id": "t42",
+        "name": "Vik",
+        "homeId": "b23",
+        "jobId": null,
+        "happiness": 53,
+        "rentOwed": 7.125,
+        "lateDays": 1,
+        "commuteMinutes": 0,
+        "moodReasons": [
+          "no job",
+          "+8 shop nearby",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 8,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t43",
+      {
+        "id": "t43",
+        "name": "Remy",
+        "homeId": "b24",
+        "jobId": null,
+        "happiness": 53,
+        "rentOwed": 8.19375,
+        "lateDays": 2,
+        "commuteMinutes": 0,
+        "moodReasons": [
+          "no job",
+          "+8 shop nearby",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 5,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t44",
+      {
+        "id": "t44",
+        "name": "Kit",
+        "homeId": "b27",
+        "jobId": null,
+        "happiness": 47,
+        "rentOwed": 5.699999999999999,
+        "lateDays": 0,
+        "commuteMinutes": 0,
+        "moodReasons": [
+          "no job",
+          "+8 shop nearby",
+          "-6 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 3,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ],
+    [
+      "t45",
+      {
+        "id": "t45",
+        "name": "Fin",
+        "homeId": "b27",
+        "jobId": null,
+        "happiness": 47,
+        "rentOwed": 3.8,
+        "lateDays": 0,
+        "commuteMinutes": 0,
+        "moodReasons": [
+          "no job",
+          "+8 shop nearby",
+          "-6 noise",
+          "-5 traffic jam on home road"
+        ],
+        "daysWithoutJob": 2,
+        "inArrears": false,
+        "arrearsDays": 0
+      }
+    ]
+  ],
+  "cash": 1690.7142857142837,
+  "gameDay": 160,
+  "weekDay": 6,
+  "tier": 2,
+  "weeklyHistory": [
+    {
+      "week": 9,
+      "income": 556,
+      "upkeep": 396,
+      "net": 160
+    },
+    {
+      "week": 9,
+      "income": 394,
+      "upkeep": 447,
+      "net": -53
+    },
+    {
+      "week": 9,
+      "income": 821,
+      "upkeep": 461,
+      "net": 360
+    },
+    {
+      "week": 9,
+      "income": 634,
+      "upkeep": 621,
+      "net": 13
+    },
+    {
+      "week": 9,
+      "income": 462,
+      "upkeep": 632,
+      "net": -170
+    },
+    {
+      "week": 9,
+      "income": 891,
+      "upkeep": 632,
+      "net": 259
+    },
+    {
+      "week": 9,
+      "income": 14,
+      "upkeep": 632,
+      "net": -618
+    },
+    {
+      "week": 9,
+      "income": 664,
+      "upkeep": 632,
+      "net": 32
+    }
+  ],
+  "rentClicksCollected": 208,
+  "jamsResolved": 0,
+  "cleanProfitableWeeks": 3,
+  "consecutiveProfitableWeeks": 1,
+  "scriptedIndex": 10,
+  "settings": {
+    "quality": "medium",
+    "masterVolume": 0.7,
+    "effectsVolume": 0.8,
+    "ambienceVolume": 0.4,
+    "reducedMotion": false,
+    "eventsEnabled": true,
+    "colourBlindOverlays": false
+  }
+}
