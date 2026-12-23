@@ -1,0 +1,19 @@
+{
+  "db": {
+    "host": "127.0.0.1",
+    "port": 3306,
+    "name": "tinycity",
+    "user": "root",
+    "password": ""
+  },
+  "jwtSecret": "change-me-to-a-long-random-string",
+  "jwtTtlDays": 30,
+  "smtp": {
+    "host": "smtp.dreamhost.com",
+    "port": 587,
+    "username": "your-full-address@yourdomain.com",
+    "password": ""
+  },
+  "mailFrom": "your-full-address@yourdomain.com",
+  "appUrl": "http://localhost:5173"
+}

@@ -1,6 +1,6 @@
 # Tiny City — Progress
 
-Status as of 2026-12-22. Written for whoever (human or Claude) picks this
+Status as of 2026-12-23. Written for whoever (human or Claude) picks this
 project back up next.
 
 ## What's built
@@ -8,10 +8,15 @@ project back up next.
 Tiny City is playable end to end: isometric 3D grid, drag-to-place roads
 and buildings, tenants who move in, get jobs, pay rent (or don't),
 traffic with pathfinding and congestion, a scripted + procedural goal
-chain, 5 city tiers, weekly reports, save/autosave/export/import, day/
-night cycle, random events, 4 map overlays, synthesised sound, and a
-settings/help/debug UI. No backend — everything is client-side React +
-Vite + three.js, per the project brief.
+chain, 5 city tiers, weekly reports, day/night cycle, random events, 4
+map overlays, synthesised sound plus optional looping background music,
+and a settings/help/debug UI. It's now a fully online game: a PHP +
+MySQL/MariaDB backend under `/api` provides accounts (JWT auth, SMTP
+password reset via PHPMailer), cloud saves and a public leaderboard —
+there is no local/offline mode, the cloud save is the only save. Each
+account can have any number of independently-named cities ("My
+Cities"), each with its own leaderboard entry. See README.md's
+"Backend" section for setup.
 
 This covers DESIGN.md's milestones M1–M3 solidly, with partial M4–M7.
 See README.md for the full feature list, controls, and "Known issues and
@@ -198,16 +203,83 @@ Operational notes worth remembering for next time:
   diagnostic (debug mode exposes it) found the real bug twice this session
   when pure code review didn't.
 
+## Going online: accounts, cloud saves, leaderboard, multi-city, music (2026-12-23)
+
+A long session that turned Tiny City from a local-only game into a fully
+online one, plus a round of player-reported fixes on top of it:
+
+- **Full PHP + MySQL/MariaDB backend** under `/api` (no framework), per
+  `CLAUDE.md` conventions: shared `cors.php` on every endpoint, stateless
+  JWT auth (`api/lib/Jwt.php`), `tc_` table prefix, globally-unique
+  `fk_<table>_<column>` foreign keys. Endpoints: `auth/` (register, login,
+  me, request-reset, reset-password), `saves/` (save, load, list, delete),
+  `leaderboard/top.php`.
+- **Real SMTP password-reset email** via PHPMailer (`api/lib/Mailer.php`,
+  Composer dependency, `api/vendor` gitignored) — falls back to PHP's
+  `mail()` if no `smtp` block is configured, and always logs the
+  reset link too so the flow is testable without SMTP set up.
+- **Mandatory accounts, no local/offline mode**: export/import and the old
+  client-only save were removed entirely — the cloud save is the only
+  save there is. `window.confirm()` was replaced everywhere with an
+  in-game `ConfirmDialog.jsx` for a consistent look.
+- **Composite leaderboard score** computed server-side only
+  (`api/lib/Score.php`, from population/cash/tier/avg happiness) — never
+  trusted from the client, so it can't be inflated by editing requests.
+- **Multi-save-slot ("My Cities")**: reworked from one save per account to
+  any number of independently-named cities per account
+  (`api/sql/migrations/001_multi_save_slots.sql` upgrades an existing
+  database in place). `tc_leaderboard` is now keyed by save, not account,
+  so every city gets its own leaderboard entry (`ON DELETE CASCADE`
+  removes it if the city is deleted). New `MyCitiesDialog.jsx` lists every
+  city with Play/Delete; the start menu's **Continue** (resume in-memory,
+  no network) and **Load Game** (opens My Cities) are now genuinely
+  distinct actions, fixing a reported bug where "Load Game" just silently
+  continued the in-memory session.
+- **Tenant unique IDs**: every tenant gets a stable `tN` id, shown in the
+  Inspect panel and Accounts' "Tenants to watch" report
+  (`#<id>` suffix), after a live-data investigation found a genuine
+  duplicate-tenant-reference bug in the author's save (same class as the
+  two bugs fixed in the 2026-12-22 sessions above, now also self-healed
+  **server-side** on every load/save via `api/lib/SaveRepair.php`, not
+  just client-side).
+- **Goal system bugfix**: `GoalSystem` templates now pair a `make()` with
+  an `isResolved()`, so weakness-driven generated goals (not just
+  population-target ones) can actually complete; fixed a duplicate
+  goal-toast bug (`checkGoal()`/`checkTierUp()` were being called twice
+  per tick) and a reward-text bug where the toast read the wrong goal's
+  text/reward.
+- **Optional looping background music**: `src/data/music.js` is a small
+  manifest (file + id + display name) of tracks dropped into
+  `/public/audio`; `Sound.js` gained a dedicated `music` gain bus (kept
+  separate from `ambience`, which DESIGN.md still earmarks for a future
+  synthesised rain/wind/day-night pad) driving a looping `<audio>` element
+  routed through Web Audio so mute/master volume apply to it too. Settings
+  → Music picks a track (instant-apply, like every other setting) and a
+  volume slider; defaults to the first manifest track so music plays
+  automatically. Add a new track by dropping the file into `/public/audio`
+  and adding one line to the manifest.
+- z-index stacking fixed twice: `ConfirmDialog` now renders above whatever
+  dialog opened it (`--confirm` at z-index 48), and the toast stack (49)
+  renders above open dialogs too — a "Saved to your account" toast had
+  been firing correctly but was invisible behind Settings.
+- Test suite still 100+ (Vitest): added `tests/goals.test.js`, removed the
+  now-irrelevant `tests/save.test.js`. No PHP test suite yet — the backend
+  is checked with `php -l` and functional curl tests against disposable
+  databases (verification never touched the author's live database
+  directly without explicit permission).
+
 ## Where to pick up next
 
-The author is mid-playtest on this rebalanced build. Worth checking back on:
-- Does the widened cost/rent gap and eased pay-factor actually make early
-  progression (e.g. affording a Workshop) feel right, or does it need
-  another pass in either direction?
-- Does commuting feel like a sensible safety net rather than a way to avoid
-  ever building job capacity?
-- Do the new commercial income numbers feel too lucrative now, especially
-  once a city has several Corner Shops/Markets running?
+- The backend has been functionally tested against disposable databases
+  and the author's own manual play, but has no automated PHP test suite —
+  worth adding one if the API surface grows much further.
+- Only one background music track exists so far; the manifest in
+  `src/data/music.js` is ready for the author's colleague to drop more
+  into `/public/audio`.
+- The author is mid-playtest on the 2026-12-22 economy rebalance (see
+  above) — still worth checking back on whether the widened cost/rent gap,
+  commuter-job safety net, and new commercial income numbers feel right
+  now that there's more than one city to compare.
 - Supermarket/Shopping Mall currently use the generic shop/office-style
   procedural model (awning + windows) rather than bespoke geometry — fine
   for now, but a candidate for a visual pass if the author wants them more

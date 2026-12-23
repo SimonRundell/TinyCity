@@ -1,7 +1,7 @@
 {
   "name": "tiny-city",
   "private": true,
-  "version": "0.1.2",
+  "version": "0.1.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,6 +12,7 @@
     "doctor": "npx react-doctor@latest"
   },
   "dependencies": {
+    "axios": "^1.23.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "three": "^0.169.0"

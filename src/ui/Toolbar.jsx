@@ -35,6 +35,7 @@ const OVERLAY_LABELS = { none: 'None', ids: 'Building IDs' };
  * @param {()=>void} props.onCollectAll
  * @param {()=>void} props.onOpenRentManager
  * @param {()=>void} props.onOpenAccounts
+ * @param {()=>void} props.onOpenLeaderboard
  */
 export default function Toolbar({
   activeTool,
@@ -53,6 +54,7 @@ export default function Toolbar({
   onCollectAll,
   onOpenRentManager,
   onOpenAccounts,
+  onOpenLeaderboard,
 }) {
   return (
     <div className="toolbar-bottom">
@@ -98,6 +100,9 @@ export default function Toolbar({
         </button>
         <button type="button" className="btn btn--tool" onClick={onOpenAccounts} title="Performance, income vs outgoings, capacity vs demand and trade routes">
           Accounts
+        </button>
+        <button type="button" className="btn btn--tool" onClick={onOpenLeaderboard} title="Top cloud-saved cities by score">
+          Leaderboard
         </button>
       </div>
 

@@ -1,0 +1,13 @@
+# Never serve the runtime config file or any dotfile config from the API.
+<FilesMatch "^\.config\.json$">
+  Require all denied
+</FilesMatch>
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+
+# No directory listings.
+Options -Indexes
+
+# Everything under /api is reached by its real filename (api/auth/login.php,
+# etc.) — no front-controller rewriting needed here.

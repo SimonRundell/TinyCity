@@ -13,8 +13,9 @@ import { sound } from './engine/audio/Sound.js';
 import { pickTileFromEvent } from './engine/input/Picker.js';
 import { TOOLS, roadLineCells, buildFootprintGhost, buildBuildingGhost } from './engine/input/Tools.js';
 import { buildingsById } from './data/buildings.js';
-import { exportSaveToFile, importSaveFromFile, hasSave } from './engine/save/Save.js';
+import { MUSIC_TRACKS, findMusicTrack } from './data/music.js';
 import { useGameSnapshot } from './ui/useGameSnapshot.js';
+import { auth, saves as cloudSaves, leaderboard, getToken, setToken, clearToken } from './engine/api/client.js';
 
 import SplashScreen from './ui/SplashScreen.jsx';
 import StartMenuDialog from './ui/StartMenuDialog.jsx';
@@ -33,6 +34,10 @@ import HelpDialog from './ui/HelpDialog.jsx';
 import InspectPanel from './ui/InspectPanel.jsx';
 import DebugPanel from './ui/DebugPanel.jsx';
 import LoanPaidOffSplash from './ui/LoanPaidOffSplash.jsx';
+import AuthDialog from './ui/AuthDialog.jsx';
+import LeaderboardDialog from './ui/LeaderboardDialog.jsx';
+import ConfirmDialog from './ui/ConfirmDialog.jsx';
+import MyCitiesDialog from './ui/MyCitiesDialog.jsx';
 
 /** Injected at build time by vite.config.js from the root .config.json. */
 /* global __GAME_CONFIG__ */
@@ -55,32 +60,157 @@ export default function App() {
     screenRef.current = screen;
   }, [screen]);
 
+  // ---- Account / cloud saves / leaderboard -------------------------------
+  // This is a fully online game: playing requires an account. An account
+  // can have any number of named save slots ("cities" — see MyCitiesDialog);
+  // currentSaveId tracks which one is active, so autosave/Save now/Continue
+  // all know which slot to keep targeting.
+  const [account, setAccount] = useState(null);
+  const accountRef = useRef(account);
+  useEffect(() => {
+    accountRef.current = account;
+  }, [account]);
+  const [currentSave, setCurrentSave] = useState(null); // { id, name } | null
+  const currentSaveRef = useRef(currentSave);
+  useEffect(() => {
+    currentSaveRef.current = currentSave;
+  }, [currentSave]);
+  const [showAuth, setShowAuth] = useState(false);
+  const [authMode, setAuthMode] = useState('login');
+  const [authResetToken, setAuthResetToken] = useState('');
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [showMyCities, setShowMyCities] = useState(false);
+
+  // Restore a session from a stored token, and/or catch a password-reset
+  // link's ?resetToken=... so AuthDialog opens straight into the reset form.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const resetToken = params.get('resetToken');
+    if (resetToken) {
+      setAuthMode('reset');
+      setAuthResetToken(resetToken);
+      setShowAuth(true);
+      params.delete('resetToken');
+      const rest = params.toString();
+      window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : ''));
+    } else if (getToken()) {
+      auth
+        .me()
+        .then(({ user }) => setAccount(user))
+        .catch(() => clearToken());
+    }
+  }, []);
+
+  /** After a successful login/register: just land on the menu — an account can have several cities now, so there's no single "the" save to auto-load. */
+  const handleAuthenticated = useCallback(({ token, user }) => {
+    setToken(token);
+    setAccount(user);
+    setShowAuth(false);
+  }, []);
+
+  /** Logging out ends the session immediately — there's no offline mode to fall back to. */
+  const handleLogout = useCallback(() => {
+    clearToken();
+    setAccount(null);
+    setCurrentSave(null);
+    game.setSpeed(0);
+    setScreen('menu');
+    setShowSettings(false);
+  }, [game]);
+
+  const [confirmDialog, setConfirmDialog] = useState(null);
+
+  /** Starts a brand new city, named by the player, and pushes it to the cloud immediately so it shows up in My Cities even before the next autosave. */
   const handleNewGame = useCallback(
-    (name) => {
-      const hasProgress = game.world.buildings.size > 0;
-      if (hasProgress && !window.confirm('Start a new game? This replaces your current city.')) return;
-      game.reset();
-      game.playerName = name;
-      game.setSpeed(1);
-      game.notify();
-      setEverPlayed(true);
-      setScreen('playing');
+    (mayorName, cityName) => {
+      const start = async () => {
+        game.reset();
+        game.playerName = mayorName;
+        game.setSpeed(1);
+        game.notify();
+        setEverPlayed(true);
+        setScreen('playing');
+        try {
+          const result = await cloudSaves.push(null, cityName, game.serialize());
+          setCurrentSave({ id: result.id, name: cityName });
+        } catch (e) {
+          game.pushToast(`Could not create "${cityName}" on your account: ${e.message}`);
+        }
+      };
+      if (game.world.buildings.size > 0) {
+        setConfirmDialog({
+          title: 'Start a new game?',
+          message: `This leaves "${currentSave?.name || 'your current city'}" as it last saved, and starts a new one.`,
+          confirmLabel: 'Yes, start a new city',
+          onConfirm: () => {
+            setConfirmDialog(null);
+            start();
+          },
+        });
+      } else {
+        start();
+      }
     },
-    [game],
+    [game, currentSave],
   );
 
-  const handleLoadGame = useCallback(() => {
-    if (!game.loadFromSlot('main')) return;
+  /** Resumes the current in-memory session as-is — no network call, nothing re-fetched. */
+  const handleContinue = useCallback(() => {
     game.setSpeed(1);
-    setEverPlayed(true);
     setScreen('playing');
   }, [game]);
 
+  /** Opens the My Cities list to pick a saved city to play. */
+  const handleLoadGame = useCallback(() => setShowMyCities(true), []);
+
+  /** Explicitly fetches one specific saved city from the cloud, discarding any in-memory changes since the last save. */
+  const handleLoadCity = useCallback(
+    (id) => {
+      const load = async () => {
+        try {
+          const { save, name } = await cloudSaves.pull(id);
+          game.deserialize(save);
+          setCurrentSave({ id, name });
+          game.setSpeed(1);
+          setEverPlayed(true);
+          setShowMyCities(false);
+          setScreen('playing');
+        } catch (e) {
+          game.pushToast(e.message);
+        }
+      };
+      if (game.world.buildings.size > 0) {
+        setConfirmDialog({
+          title: 'Load this city?',
+          message: `This leaves "${currentSave?.name || 'your current city'}" as it last saved, and discards any changes since then.`,
+          confirmLabel: 'Yes, load it',
+          onConfirm: () => {
+            setConfirmDialog(null);
+            load();
+          },
+        });
+      } else {
+        load();
+      }
+    },
+    [game, currentSave],
+  );
+
+  const handleDeleteCity = useCallback(
+    (id) =>
+      cloudSaves.remove(id).then(() => {
+        if (currentSaveRef.current?.id === id) setCurrentSave(null);
+      }),
+    [],
+  );
+
   const handleReturnToMenu = useCallback(() => {
-    game.save('main');
+    if (currentSave) {
+      cloudSaves.push(currentSave.id, currentSave.name, game.serialize()).catch((e) => game.pushToast(`Cloud save failed: ${e.message}`));
+    }
     game.setSpeed(0);
     setScreen('menu');
-  }, [game]);
+  }, [game, currentSave]);
 
   const containerRef = useRef(null);
   const rendererRef = useRef(null);
@@ -181,6 +311,8 @@ export default function App() {
     loopRef.current = loop;
 
     sound.setVolumes(game.settings);
+    sound.setMusicVolume(game.settings.musicVolume);
+    sound.setMusicTrack(findMusicTrack(game.settings.musicTrack)?.file ?? null);
 
     const projectInterval = setInterval(() => {
       const bubbles = snapCoinsRef.current(renderer, game);
@@ -189,12 +321,22 @@ export default function App() {
       setDebugStats({ fps: Math.round(1 / Math.max(0.001, loop.lastDt || 0.016)), vehicleCount: game.trafficSystem.vehicles.size });
     }, 100);
 
+    // The cloud save is the only save there is — autosave pushes to the
+    // active city's slot on an interval, and again right before the tab
+    // goes out of view. Both are best-effort: a network hiccup shouldn't
+    // crash anything, just means that particular autosave tick didn't land.
+    const pushAutosave = () => {
+      const save = currentSaveRef.current;
+      if (accountRef.current && save) {
+        cloudSaves.push(save.id, save.name, game.serialize()).catch(() => {});
+      }
+    };
     const autosaveMs = (game.config.autosaveSeconds || 30) * 1000;
     const autosaveInterval = setInterval(() => {
-      if (screenRef.current === 'playing') game.save('main');
+      if (screenRef.current === 'playing') pushAutosave();
     }, autosaveMs);
     const onHide = () => {
-      if (document.visibilityState === 'hidden' && screenRef.current === 'playing') game.save('main');
+      if (document.visibilityState === 'hidden' && screenRef.current === 'playing') pushAutosave();
     };
     document.addEventListener('visibilitychange', onHide);
 
@@ -232,6 +374,8 @@ export default function App() {
       effectsVolume: snap.settings.effectsVolume,
       ambienceVolume: snap.settings.ambienceVolume,
     });
+    sound.setMusicVolume(snap.settings.musicVolume);
+    sound.setMusicTrack(findMusicTrack(snap.settings.musicTrack)?.file ?? null);
     if (rendererRef.current) rendererRef.current.effects.setReducedMotion(snap.settings.reducedMotion);
   }, [snap.settings]);
 
@@ -509,10 +653,53 @@ export default function App() {
       {screen === 'menu' && (
         <StartMenuDialog
           initialName={game.playerName || ''}
-          hasSave={hasSave('main')}
           resuming={everPlayed}
+          onContinue={handleContinue}
           onNewGame={handleNewGame}
           onLoadGame={handleLoadGame}
+          account={account}
+          onOpenLogin={() => {
+            setAuthMode('login');
+            setShowAuth(true);
+          }}
+          onLogout={handleLogout}
+          onOpenLeaderboard={() => setShowLeaderboard(true)}
+        />
+      )}
+
+      {showAuth && (
+        <AuthDialog
+          initialMode={authMode}
+          initialResetToken={authResetToken}
+          onLogin={auth.login}
+          onRegister={auth.register}
+          onRequestReset={auth.requestReset}
+          onResetPassword={auth.resetPassword}
+          onAuthenticated={handleAuthenticated}
+          onClose={() => setShowAuth(false)}
+        />
+      )}
+
+      {showLeaderboard && <LeaderboardDialog onLoad={leaderboard.top} onClose={() => setShowLeaderboard(false)} />}
+
+      {showMyCities && (
+        <MyCitiesDialog
+          onList={cloudSaves.list}
+          onLoad={handleLoadCity}
+          onDelete={handleDeleteCity}
+          onClose={() => setShowMyCities(false)}
+        />
+      )}
+
+      <Toasts toasts={snap.toasts} onDismiss={(id) => game.dismissToast(id)} />
+
+      {confirmDialog && (
+        <ConfirmDialog
+          title={confirmDialog.title}
+          message={confirmDialog.message}
+          confirmLabel={confirmDialog.confirmLabel || 'Confirm'}
+          onConfirm={confirmDialog.onConfirm}
+          onCancel={() => setConfirmDialog(null)}
         />
       )}
 
@@ -541,6 +728,7 @@ export default function App() {
         onCollectAll={handleCollectAll}
         onOpenRentManager={() => setShowRentManager(true)}
         onOpenAccounts={() => setShowAccounts(true)}
+        onOpenLeaderboard={() => setShowLeaderboard(true)}
       />
 
       {overlay === 'ids' && <IdOverlay labels={idLabels} />}
@@ -572,8 +760,6 @@ export default function App() {
           }
         }}
       />
-
-      <Toasts toasts={snap.toasts} onDismiss={(id) => game.dismissToast(id)} />
 
       {inspectBuilding && (
         <InspectPanel
@@ -637,24 +823,41 @@ export default function App() {
       {showSettings && (
         <SettingsDialog
           settings={snap.settings}
+          musicTracks={MUSIC_TRACKS}
           onChange={(patch) => {
             game.settings = { ...game.settings, ...patch };
             game.notify();
           }}
           onClose={() => setShowSettings(false)}
-          onSave={() => game.save('main')}
-          onExport={() => exportSaveToFile(game.serialize())}
-          onImport={async (file) => {
-            const data = await importSaveFromFile(file);
-            if (data) game.deserialize(data);
+          onSave={() => {
+            if (!currentSave) {
+              game.pushToast('No active city to save — start or load one from the menu.');
+              return;
+            }
+            cloudSaves
+              .push(currentSave.id, currentSave.name, game.serialize())
+              .then(() => game.pushToast('Saved to your account.'))
+              .catch((e) => game.pushToast(`Save failed: ${e.message}`));
           }}
           onNewGame={() => {
-            if (window.confirm('Start a new game? This replaces your current city.')) {
-              game.reset();
-              game.notify();
-              setShowSettings(false);
-            }
+            setConfirmDialog({
+              title: 'Start a new game?',
+              message: `This leaves "${currentSave?.name || 'your current city'}" as it last saved. Name and start a new one from the menu.`,
+              confirmLabel: 'Yes, go to the menu',
+              onConfirm: () => {
+                setConfirmDialog(null);
+                setShowSettings(false);
+                game.setSpeed(0);
+                setScreen('menu');
+              },
+            });
           }}
+          account={account}
+          onOpenLogin={() => {
+            setAuthMode('login');
+            setShowAuth(true);
+          }}
+          onLogout={handleLogout}
         />
       )}
 

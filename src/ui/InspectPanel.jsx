@@ -83,7 +83,9 @@ export default function InspectPanel({ building, tenants, payFactor, onClose, on
           <ul>
             {tenantList.map((t) => (
               <li key={t.id} className={t.inArrears ? 'tenant-row tenant-row--arrears' : 'tenant-row'}>
-                <strong>{t.name}</strong> — {Math.round(t.happiness)}% happy, owes £{Math.round(t.rentOwed)}, pays on {DAY_NAMES[t.dueDay ?? 0]}
+                <strong>{t.name} </strong>
+                <span className="tenant-row__id">#{t.id.replace(/^t/, '')}</span> — {Math.round(t.happiness)}% happy,
+                owes £{Math.round(t.rentOwed)}, pays on {DAY_NAMES[t.dueDay ?? 0]}
                 <div className="tenant-row__factor">{nearestFactorLabel(payFactor(t))}</div>
                 {t.moodReasons.length > 0 && <div className="tenant-row__reasons">{t.moodReasons.join(', ')}</div>}
               </li>
@@ -102,7 +104,7 @@ export default function InspectPanel({ building, tenants, payFactor, onClose, on
               .filter(Boolean)
               .map((t) => (
                 <li key={t.id} className="tenant-row">
-                  <strong>{t.name}</strong>
+                  <strong>{t.name}</strong> <span className="tenant-row__id">#{t.id.replace(/^t/, '')}</span>
                 </li>
               ))}
             {building.jobTenantIds.length === 0 && <li>No workers yet.</li>}

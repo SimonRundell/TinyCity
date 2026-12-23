@@ -242,7 +242,9 @@ export default function AccountsDialog({ snapshot, onClose, onTakeLoan, onRepayL
                       : 'Owing';
                   return (
                     <tr key={t.id}>
-                      <td>{t.name}</td>
+                      <td>
+                        {t.name} <span className="tenant-row__id">#{t.id.replace(/^t/, '')}</span>
+                      </td>
                       <td>{t.homeName}</td>
                       <td>£{Math.round(t.owed)}</td>
                       <td className={`accounts-trade__status accounts-trade__status--${status}`}>{statusLabel}</td>

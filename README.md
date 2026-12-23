@@ -36,7 +36,6 @@ the city tiers as population and happiness rise.
   biggest problem.
 - Traffic / happiness / power / water / noise overlays that don't rely on colour alone.
 - Synthesised sound effects and ambience (Web Audio API, no audio files).
-- Save to `localStorage` with autosave, plus JSON export/import.
 - Low / Medium / High graphics presets, reduced-motion support, and a hidden
   debug panel.
 - Rent & Rates Manager filters the building list by dwellings vs commercial,
@@ -47,6 +46,11 @@ the city tiers as population and happiness rise.
   auto-dismissing after a few seconds.
 - The build ghost stays red — even while you hover in place waiting for cash
   to accrue — until the tile is both buildable and affordable, then turns green.
+- Fully online: an account (PHP + MySQL backend in `/api`) is required to
+  play, since the cloud save is the only save there is — autosaves push to
+  it automatically. A public leaderboard ranks every account by a blended
+  score (population, cash, tier reached, average happiness). See "Backend"
+  below for setup.
 
 ## How to play
 
@@ -121,11 +125,85 @@ npm run preview
 
 ## Saves
 
-Saves live in the browser's `localStorage`, autosaved every
-`autosaveSeconds` (see `.config.json`) and whenever the tab is hidden. Use
-Settings → Export save to download a `.json` file, and Settings → Import save to
-load one back in. Settings → New game clears the current city after a
-confirmation.
+Playing requires an account (see "Backend" below) — there is no local/guest
+mode. Each account can have any number of independently-named cities ("My
+Cities"): starting a new game asks for a city name and creates a new save
+slot; the start menu's Continue resumes whichever city is already loaded
+in memory with no network call, while Load Game opens My Cities to switch
+to a different saved city (discarding any unsaved progress in the current
+one). Once a city is loaded or created, it autosaves to that same slot
+every `autosaveSeconds` (see `.config.json`) and whenever the tab is
+hidden; Settings → Save now pushes immediately. My Cities also lets you
+delete a city, which removes its leaderboard entry too.
+
+## Backend (accounts, cloud saves, leaderboard)
+
+Required to play — there's no local/offline mode. This sets up accounts,
+cloud saves and the public leaderboard.
+
+Stack: PHP (no framework) + MySQL/MariaDB, under `/api`. Local dev uses
+Laragon: point its Apache document root at this project's root folder, so
+`http://localhost/api/...` serves `api/` directly. The only Composer
+dependency is [PHPMailer](https://github.com/PHPMailer/PHPMailer) (SMTP mail
+for password resets); `api/vendor` is gitignored, same as `node_modules`.
+
+**One-time setup:**
+
+1. Create a database (e.g. `tinycity`) in your MySQL/MariaDB instance.
+2. Run `api/sql/schema.sql` against it once (HeidiSQL, phpMyAdmin, or
+   `mysql -u root -p tinycity < api/sql/schema.sql`). Every statement is
+   `IF NOT EXISTS`, so it's safe to re-run. If you have an existing
+   database from before multi-save-slots (one save per account), also run
+   `api/sql/migrations/001_multi_save_slots.sql` once to upgrade it in
+   place — it adds a `name` column to `tc_saves` (unique per account) and
+   repoints `tc_leaderboard` at the save rather than the account, so every
+   city gets its own leaderboard entry.
+3. From `/api`, run `composer install` (Laragon bundles Composer at
+   `laragon/bin/composer/composer.phar` if it's not on your PATH).
+4. Copy `api/.config.json.example` to `api/.config.json` and fill in:
+   - `db.host` / `db.port` / `db.name` / `db.user` / `db.password` — your
+     database connection (Laragon's MariaDB is typically `127.0.0.1:3307`).
+   - `jwtSecret` — any long random string; this signs login sessions.
+   - `smtp` — your real mail provider's SMTP settings (e.g. DreamHost's
+     `smtp.dreamhost.com:587`, STARTTLS, your full email address as the
+     username) for actually-delivered password-reset emails. Leave it out
+     (or leave `host`/`username` blank) to fall back to PHP's `mail()`.
+   - `appUrl` — wherever the playable game itself loads, used to build the
+     link inside password-reset emails (so clicking it opens the reset
+     form). In dev that's Vite's URL (`http://localhost:5173`); in
+     production, your real domain.
+   `api/.config.json` is gitignored and never served to the browser (see
+   `api/.htaccess`) — it's not committed, so each environment (local,
+   DreamHost, …) keeps its own.
+5. Run the game as usual with `npm run dev` (Vite, port 5173) — the API
+   itself is always reached directly at `http://localhost/api` (Laragon,
+   port 80) via CORS, regardless of which port the frontend loads from; see
+   `api/cors.php`. Just make sure Laragon's Apache + MySQL are running.
+
+**Local dev note:** without a real `smtp` block filled in, PHP's `mail()`
+usually doesn't deliver anywhere on a plain Laragon install (no SMTP/
+sendmail configured). Either way, every send also writes the message —
+reset link included — to the PHP error log, so the forgot-password flow is
+always testable even before SMTP is wired up.
+
+**Endpoints** (all under `/api`, each requiring `cors.php` first — see
+`CLAUDE.md` for the shared CORS convention):
+- `auth/register.php`, `auth/login.php`, `auth/me.php`,
+  `auth/request-reset.php`, `auth/reset-password.php`
+- `saves/save.php` (create or update a named save slot; also recomputes
+  that city's leaderboard entry), `saves/load.php` (`?id=`, also runs the
+  duplicate-tenant-reference repair — see `api/lib/SaveRepair.php` — on
+  whatever it loads), `saves/list.php` (every save slot on the account,
+  with its latest leaderboard stats), `saves/delete.php` (`{id}`, cascades
+  to that city's leaderboard row)
+- `leaderboard/top.php` (public, no login needed; one row per city, not
+  per account, so the same player can appear more than once)
+
+Auth is a stateless JWT (`jwtTtlDays` in `.config.json`, default 30) sent as
+`Authorization: Bearer <token>` — no server-side sessions to manage. The
+leaderboard score is a composite computed **server-side** from the save data
+(`api/lib/Score.php`) — never trusted from the client — so it can't be
+inflated by editing requests.
 
 ## Settings and performance
 
@@ -150,13 +228,19 @@ src/
     render/                three.js scene, camera, builders, roads, vehicles, effects
     input/                 tool state machine, ghost previews, the tile picker
     audio/Sound.js          synthesised sound effects
-    save/Save.js            localStorage + JSON export/import
+    api/client.js           axios wrapper for the PHP backend (cloud saves, auth, leaderboard)
   data/
     buildings.js            every building's cost, capacity, rent, upkeep
     tiers.js                 city tier requirements and unlocks
     goals.js                  the scripted opening goal chain
     events.js                  random event definitions
     palette.js                  the whole colour palette
+api/                        PHP + MySQL backend (required to play) — see "Backend" above
+  cors.php, config.php, db.php    shared plumbing, every endpoint includes these first
+  lib/                       Jwt, Auth, Mailer, Score (composite leaderboard formula), SaveRepair (self-heals duplicate tenant references)
+  auth/, saves/, leaderboard/     the endpoints themselves
+  sql/schema.sql              run once against a fresh database
+  sql/migrations/              in-place upgrades for existing databases
 ```
 
 Tune game balance in `src/data/`. Visual style lives in
@@ -165,8 +249,8 @@ Tune game balance in `src/data/`. Visual style lives in
 ## Credits and licence
 
 Released under **CC BY-NC-SA 4.0** — see [LICENSE.md](LICENSE.md). three.js,
-React and Vite are MIT licensed; see LICENSE.md for links. All city art and
-sound is generated in code.
+React, Vite, axios and PHPMailer are MIT licensed; see LICENSE.md for links. All city
+art and sound is generated in code.
 
 ## Known issues and future work
 
@@ -177,11 +261,12 @@ sound is generated in code.
 - Overlays (traffic/happiness/power/water/noise) are deliberately simple icon
   markers rather than full heatmaps.
 - Automated tests, runnable with `npm test` ([Vitest](https://vitest.dev),
-  100+ tests): pure-logic unit tests for `Sim/Economy.js` (happiness scoring,
+  95 tests): pure-logic unit tests for `Sim/Economy.js` (happiness scoring,
   rent cycle math, continuous rent decay), `Sim/Tenants.js` (pay factor,
   commuter-job fallback), `Sim/Pathfinding.js` (shortest path and congestion
-  cost), `World.js` (including road-facing autodetection), `Game.js`
+  cost), `World.js` (including road-facing autodetection) and `Game.js`
   (including the duplicate-tenant-home and duplicate-tenant-job repairs run
-  on load) and `save/Save.js` (round-trip and version-mismatch handling).
+  on load). No PHP test suite yet — the backend is checked with `php -l` and
+  manual exercising.
 - Stretch goals from `DESIGN.md` (photo mode, a bus line, a seasonal palette
   swap, gamepad support) are not implemented.

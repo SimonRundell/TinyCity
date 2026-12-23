@@ -10,6 +10,11 @@ export class SoundSystem {
     this.master = null;
     this.effects = null;
     this.ambience = null;
+    this.music = null;
+    this.musicEl = null;
+    this.musicSource = null;
+    this.musicUrl = null;
+    this.musicVolume = 0.5;
     this.started = false;
     this.muted = false;
   }
@@ -29,6 +34,15 @@ export class SoundSystem {
     this.ambience = this.ctx.createGain();
     this.ambience.gain.value = 0.4;
     this.ambience.connect(this.master);
+
+    this.music = this.ctx.createGain();
+    this.music.gain.value = this.musicVolume;
+    this.music.connect(this.master);
+    this.musicEl = new Audio();
+    this.musicEl.loop = true;
+    this.musicSource = this.ctx.createMediaElementSource(this.musicEl);
+    this.musicSource.connect(this.music);
+    if (this.musicUrl) this._playMusic();
   }
 
   setVolumes({ masterVolume, effectsVolume, ambienceVolume }) {
@@ -36,6 +50,26 @@ export class SoundSystem {
     if (masterVolume != null) this.master.gain.value = masterVolume;
     if (effectsVolume != null) this.effects.gain.value = effectsVolume;
     if (ambienceVolume != null) this.ambience.gain.value = ambienceVolume;
+  }
+
+  /** @param {number} volume 0..1, the background music bus level */
+  setMusicVolume(volume) {
+    this.musicVolume = volume;
+    if (this.music) this.music.gain.value = volume;
+  }
+
+  /** @param {string|null} url track file to loop, or null to stop/silence music */
+  setMusicTrack(url) {
+    if (this.musicUrl === url) return;
+    this.musicUrl = url;
+    if (!this.musicEl) return; // picked up by start() once audio is unlocked
+    if (url) this._playMusic();
+    else this.musicEl.pause();
+  }
+
+  _playMusic() {
+    this.musicEl.src = this.musicUrl;
+    this.musicEl.play().catch(() => {});
   }
 
   setMuted(muted) {

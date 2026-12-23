@@ -6,6 +6,7 @@
  */
 
 import { World, ROAD } from './World.js';
+import { MUSIC_TRACKS } from '../data/music.js';
 import { TenantSystem } from './Sim/Tenants.js';
 import { TrafficSystem } from './Sim/Traffic.js';
 import { nearestRoadToBuilding } from './Sim/Pathfinding.js';
@@ -32,7 +33,6 @@ import {
 import { buildings, buildingsById } from '../data/buildings.js';
 import { tiers } from '../data/tiers.js';
 import { scriptedGoals } from '../data/goals.js';
-import { saveGame, loadGame } from './save/Save.js';
 
 export class Game {
   /** @param {{startingCash:number, gridStart:number, gridMax:number, ticksPerGameDay:number, debug:boolean}} config */
@@ -77,6 +77,8 @@ export class Game {
       masterVolume: 0.7,
       effectsVolume: 0.8,
       ambienceVolume: 0.4,
+      musicVolume: 0.5,
+      musicTrack: MUSIC_TRACKS[0]?.id ?? null,
       reducedMotion: false,
       eventsEnabled: true,
       colourBlindOverlays: false,
@@ -738,8 +740,11 @@ export class Game {
     if (eventResult?.type === 'started') this.pushToast(eventResult.event.text);
     if (eventResult) this.refreshUtilities();
 
-    this.checkTierUp();
-    this.checkGoal();
+    // checkTierUp/checkGoal run from notify(), not here — runDay() is always
+    // followed by an immediate notify() in the same tick (see update()'s
+    // daysRan handling), so calling them here too just double-evaluates the
+    // same snapshot and can double-advance the goal chain, pushing two
+    // "Goal complete" toasts for what was really one moment.
 
     if (this.cash < 0 && !this.overdrawn) {
       this.overdrawn = true;
@@ -874,7 +879,7 @@ export class Game {
     const result = this.goalSystem.update(snap);
     if (result?.completed) {
       this.cash += result.reward;
-      this.pushToast(`Goal complete! +£${result.reward.toLocaleString()}.`);
+      this.pushToast(`Goal complete: ${result.text} +£${result.reward.toLocaleString()}.`);
     }
   }
 
@@ -959,16 +964,9 @@ export class Game {
   }
 
   // ---- Save / load -------------------------------------------------
-
-  save(slot = 'main') {
-    saveGame(slot, this.serialize());
-  }
-
-  loadFromSlot(slot = 'main') {
-    const data = loadGame(slot);
-    if (data) this.deserialize(data);
-    return !!data;
-  }
+  // Cloud saves only now (see src/engine/api/client.js) — this game object
+  // just provides serialize()/deserialize(); App.jsx handles when to push
+  // or pull them.
 
   serialize() {
     return {
