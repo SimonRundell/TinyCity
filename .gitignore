@@ -3,3 +3,5 @@ dist
 .config.json
 *.local
 api/vendor
+public/audio/*.mp3
+
