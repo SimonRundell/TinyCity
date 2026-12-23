@@ -10,6 +10,7 @@ import { CameraRig } from './CameraRig.js';
 import { buildBuildingMesh, buildNatureMesh } from './Builders/BuildingBuilder.js';
 import { buildRoadMesh } from './RoadMesh.js';
 import { VehicleRenderer } from './Vehicles.js';
+import { assetLoader } from './AssetLoader.js';
 import { EffectsSystem } from './Effects.js';
 import { skyColourAt, sunIntensityAt, isNightAt } from './Sky.js';
 import { TILE_NATURE } from '../World.js';
@@ -35,6 +36,7 @@ export class Renderer {
     this.cameraRig = new CameraRig(this.camera);
     this.quality = 'medium';
     this.timeScale = { dayFraction: 0 };
+    this.isNight = false;
 
     this.buildingMeshes = new Map(); // buildingId -> Group
     this.natureMeshes = new Map(); // tileKey -> Group
@@ -63,6 +65,33 @@ export class Renderer {
 
     this.resize();
     window.addEventListener('resize', () => this.resize());
+
+    // GLB models (tree/car/house) land some time after the first frame;
+    // whatever was already built procedurally gets torn down and rebuilt
+    // the next time syncWorld runs so it picks up the real asset.
+    assetLoader.preload((name) => this.onAssetReady(name));
+  }
+
+  /** Rebuilds already-placed meshes that should now use a freshly-loaded GLB. @param {string} name e.g. 'tree', 'house', 'house-beige', 'car-blue' */
+  onAssetReady(name) {
+    const base = name.split('-')[0]; // colour variants (house-beige, car-blue, ...) rebuild the same things as their base asset
+    if (base === 'tree' || base === 'rock') {
+      for (const [key, mesh] of this.natureMeshes) {
+        this.scene.remove(mesh);
+        this.natureMeshes.delete(key);
+      }
+    } else if (base === 'car') {
+      this.vehicleRenderer.upgradeCar();
+    } else if (base === 'truck') {
+      this.vehicleRenderer.upgradeTruck();
+    } else {
+      const buildingId = base === 'house' ? 'cottage' : base;
+      for (const [id, mesh] of this.buildingMeshes) {
+        if (mesh.userData.buildingId !== buildingId) continue;
+        this.scene.remove(mesh);
+        this.buildingMeshes.delete(id);
+      }
+    }
   }
 
   setQuality(quality) {
@@ -256,6 +285,7 @@ export class Renderer {
     for (const [id, b] of world.buildings) {
       if (!this.buildingMeshes.has(id)) {
         const mesh = buildBuildingMesh(b.buildingId, b.seed, b.level, [b.w, b.h]);
+        mesh.userData.buildingId = b.buildingId;
         mesh.position.set(b.x + b.w / 2, 0, b.z + b.h / 2);
         this.scene.add(mesh);
         this.buildingMeshes.set(id, mesh);
@@ -271,7 +301,7 @@ export class Renderer {
       }
     }
 
-    this.vehicleRenderer.update(game.trafficSystem.vehicles);
+    this.vehicleRenderer.update(game.trafficSystem.vehicles, this.isNight);
   }
 
   /** @param {number} dayFraction 0..1, where this sits within the current game day. */
@@ -282,10 +312,14 @@ export class Renderer {
     this.sun.intensity = sunIntensityAt(dayFraction);
     this.ambient.intensity = isNightAt(dayFraction) ? 0.35 : 0.6;
     const night = isNightAt(dayFraction);
+    this.isNight = night;
     for (const mesh of this.buildingMeshes.values()) {
       mesh.traverse((o) => {
         if (o.isMesh && o.material?.userData?.isWindow) {
           o.material.color.set(night ? palette.windowLit : palette.windowDay);
+        }
+        if (o.isSprite && o.userData.isNightGlow) {
+          o.visible = night;
         }
       });
     }

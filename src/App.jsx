@@ -16,6 +16,7 @@ import { buildingsById } from './data/buildings.js';
 import { MUSIC_TRACKS, findMusicTrack } from './data/music.js';
 import { useGameSnapshot } from './ui/useGameSnapshot.js';
 import { auth, saves as cloudSaves, leaderboard, getToken, setToken, clearToken } from './engine/api/client.js';
+import { assetLoader } from './engine/render/AssetLoader.js';
 
 import SplashScreen from './ui/SplashScreen.jsx';
 import StartMenuDialog from './ui/StartMenuDialog.jsx';
@@ -304,7 +305,10 @@ export default function App() {
     renderer.effects.setReducedMotion(game.settings.reducedMotion);
     renderer.setOverlayMode('none');
     rendererRef.current = renderer;
-    if (GAME_CONFIG.debug) window.__tinyCityRenderer = renderer;
+    if (GAME_CONFIG.debug) {
+      window.__tinyCityRenderer = renderer;
+      window.__assetLoader = assetLoader;
+    }
 
     const loop = new Loop(game, renderer, () => {});
     loop.start();

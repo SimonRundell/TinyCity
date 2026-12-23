@@ -7,7 +7,10 @@
 
 import * as THREE from 'three';
 import { palette } from '../../data/palette.js';
-import { buildCarGeometry, buildVanGeometry } from './Builders/VehicleBuilder.js';
+import { buildCarGeometry, buildVanGeometry, buildCarGLB, buildTruckGLB, buildHeadlightGeometry } from './Builders/VehicleBuilder.js';
+import { makeGlowTexture } from './glowTexture.js';
+
+const HEADLIGHT_COLOR = 0xfff2c2;
 
 const KIND_SHAPE = {
   commuter: 'car',
@@ -27,29 +30,111 @@ const KIND_FIXED_COLOR = {
 };
 
 const dummy = new THREE.Object3D();
+const headlightDummy = new THREE.Object3D();
 const tint = new THREE.Color();
+const WHITE = new THREE.Color(0xffffff);
 const LANE_OFFSET = 0.22; // keeps left-hand traffic in its own half of the road tile
+const MAX_HEADLIGHTS = 320;
 
 export class VehicleRenderer {
   constructor(maxPerKind = 320) {
     this.maxPerKind = maxPerKind;
     this.group = new THREE.Group();
     this.meshesByKind = {};
+    // Kinds whose mesh is the hi3d GLB: its baked texture already *is* the
+    // paint job, so instance tinting is skipped for them (see update()) —
+    // multiplying a tint over a dark, detailed texture just muddies it.
+    this.glbShapedKinds = new Set();
 
     const geometries = { car: buildCarGeometry(), van: buildVanGeometry() };
     for (const kind of ['commuter', 'shopper', 'delivery', 'collector', 'trade']) {
-      const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-      const mesh = new THREE.InstancedMesh(geometries[KIND_SHAPE[kind]], mat, maxPerKind);
-      mesh.castShadow = true;
-      mesh.count = 0;
+      const mesh = this._makeMesh(geometries[KIND_SHAPE[kind]]);
       this.group.add(mesh);
       this.meshesByKind[kind] = mesh;
     }
+
+    // One shared, additive-blended glow plane per vehicle, shown at night
+    // only — much cheaper than a real light per car.
+    this.headlightMesh = new THREE.InstancedMesh(
+      buildHeadlightGeometry(),
+      new THREE.MeshBasicMaterial({
+        map: makeGlowTexture(HEADLIGHT_COLOR),
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        // The glow plane sits just 0.01 above the road; depth-testing against
+        // the road surface at that near-zero gap flickers it in and out, so
+        // it's drawn as a pure overlay instead (it's a decal, not geometry
+        // that needs to be occluded by anything else).
+        depthTest: false,
+        side: THREE.DoubleSide,
+      }),
+      MAX_HEADLIGHTS,
+    );
+    this.headlightMesh.renderOrder = 10;
+    this.headlightMesh.count = 0;
+    this.headlightMesh.visible = false;
+    this.group.add(this.headlightMesh);
+
+    // The car/truck GLBs usually haven't finished loading when the renderer
+    // is first built; if they already have (e.g. a hot reload), use them
+    // immediately.
+    this.upgradeCar();
+    this.upgradeTruck();
   }
 
-  /** @param {Map<string,object>} vehicles from TrafficSystem */
-  update(vehicles) {
+  /** @param {THREE.BufferGeometry} geometry @param {THREE.Material} [material] */
+  _makeMesh(geometry, material) {
+    const mat = material ?? new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mesh = new THREE.InstancedMesh(geometry, mat, this.maxPerKind);
+    mesh.castShadow = true;
+    mesh.count = 0;
+    return mesh;
+  }
+
+  /**
+   * Swaps the commuter/shopper ("car" shape) meshes over to the hi3d GLB
+   * once each variant has loaded. Cars are instanced per vehicle *kind*
+   * rather than per vehicle, so true per-instance recolouring isn't
+   * possible here — instead each kind gets its own fixed colour variant,
+   * which at least tells commuters and shoppers apart on the road.
+   */
+  upgradeCar() {
+    const variantByKind = { commuter: 'car', shopper: 'car-blue' };
+    for (const kind of ['commuter', 'shopper']) {
+      const baked = buildCarGLB(variantByKind[kind]);
+      if (!baked) continue; // this variant hasn't loaded yet; upgradeCar() runs again when it does
+      const old = this.meshesByKind[kind];
+      this.group.remove(old);
+      old.geometry.dispose();
+      old.material.dispose();
+      const mesh = this._makeMesh(baked.geometry, baked.material);
+      this.group.add(mesh);
+      this.meshesByKind[kind] = mesh;
+      this.glbShapedKinds.add(kind);
+    }
+  }
+
+  /** Swaps the delivery/collector/trade ("van" shape) meshes over to the hi3d truck GLB once it has loaded. */
+  upgradeTruck() {
+    const baked = buildTruckGLB();
+    if (!baked) return;
+    for (const kind of ['delivery', 'collector', 'trade']) {
+      const old = this.meshesByKind[kind];
+      this.group.remove(old);
+      old.geometry.dispose();
+      old.material.dispose();
+      const mesh = this._makeMesh(baked.geometry, baked.material);
+      this.group.add(mesh);
+      this.meshesByKind[kind] = mesh;
+      this.glbShapedKinds.add(kind);
+    }
+  }
+
+  /** @param {Map<string,object>} vehicles from TrafficSystem @param {boolean} [isNight] */
+  update(vehicles, isNight = false) {
     const counters = { commuter: 0, shopper: 0, delivery: 0, collector: 0, trade: 0 };
+    let headlightCount = 0;
     for (const v of vehicles.values()) {
       const mesh = this.meshesByKind[v.kind];
       if (!mesh) continue;
@@ -76,9 +161,20 @@ export class VehicleRenderer {
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
 
-      const fixedColor = KIND_FIXED_COLOR[v.kind];
-      tint.set(fixedColor ?? palette.carBody[v.colorIndex % palette.carBody.length]);
-      mesh.setColorAt(i, tint);
+      if (this.glbShapedKinds.has(v.kind)) {
+        mesh.setColorAt(i, WHITE);
+      } else {
+        const fixedColor = KIND_FIXED_COLOR[v.kind];
+        tint.set(fixedColor ?? palette.carBody[v.colorIndex % palette.carBody.length]);
+        mesh.setColorAt(i, tint);
+      }
+
+      if (isNight && headlightCount < MAX_HEADLIGHTS) {
+        headlightDummy.position.set(x, 0, z);
+        headlightDummy.rotation.set(0, angle, 0);
+        headlightDummy.updateMatrix();
+        this.headlightMesh.setMatrixAt(headlightCount++, headlightDummy.matrix);
+      }
     }
     for (const kind of Object.keys(counters)) {
       const mesh = this.meshesByKind[kind];
@@ -86,5 +182,8 @@ export class VehicleRenderer {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
+    this.headlightMesh.visible = isNight;
+    this.headlightMesh.count = headlightCount;
+    this.headlightMesh.instanceMatrix.needsUpdate = true;
   }
 }

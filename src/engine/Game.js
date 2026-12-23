@@ -1019,6 +1019,13 @@ export class Game {
     this.goalSystem.scriptedIndex = data.goalChainVersion >= 2 || oldIndex < 2 ? oldIndex : oldIndex + 1;
     this.goalSystem.current = scriptedGoals[this.goalSystem.scriptedIndex] || this.goalSystem.current;
     if (data.settings) this.settings = { ...this.settings, ...data.settings };
+    // A saved musicTrack id can go stale if a track is later renamed or
+    // removed from the manifest (e.g. the colleague swaps files around) —
+    // fall back rather than silently muting while the dropdown still shows
+    // a track as "selected".
+    if (this.settings.musicTrack && !MUSIC_TRACKS.some((t) => t.id === this.settings.musicTrack)) {
+      this.settings.musicTrack = MUSIC_TRACKS[0]?.id ?? null;
+    }
     this.tenantSystem.backfillRentDays();
     this.repairDuplicateTenantHomes();
     this.repairDuplicateTenantJobs();

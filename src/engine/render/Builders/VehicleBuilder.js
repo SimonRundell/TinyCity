@@ -12,6 +12,7 @@
  */
 
 import * as THREE from 'three';
+import { assetLoader } from '../AssetLoader.js';
 
 const WHITE = new THREE.Color(0xffffff);
 const WHEEL_COLOUR = new THREE.Color(0x1b1c20);
@@ -82,6 +83,52 @@ export function buildCarGeometry() {
     { geometry: wheel(wheelR, wheelW, -wx, wheelR, -wz), color: WHEEL_COLOUR },
     { geometry: wheel(wheelR, wheelW, wx, wheelR, -wz), color: WHEEL_COLOUR },
   ]);
+}
+
+/**
+ * hi3d's reconstructed mesh orientation doesn't line up with the game's
+ * "local +Z is forward" convention; rotate it into place once here rather
+ * than fighting it per-instance. Tweak after a visual check in-game.
+ */
+const CAR_GLB_ROTATION_Y = 0;
+
+/**
+ * Bakes a loaded car GLB variant into instancing-ready {geometry, material},
+ * or null if that variant hasn't loaded (or failed to load) yet.
+ * @param {string} [variant] one of the names registered in AssetLoader's
+ *   car VARIANTS list (see Vehicles.js — each vehicle *kind* gets a fixed
+ *   variant, since cars are instanced per kind rather than per vehicle).
+ */
+export function buildCarGLB(variant = 'car') {
+  const baked = assetLoader.getBakedGeometry(variant);
+  if (!baked) return null;
+  if (CAR_GLB_ROTATION_Y) {
+    baked.geometry.rotateY(CAR_GLB_ROTATION_Y);
+  }
+  return baked;
+}
+
+/** Same deal as CAR_GLB_ROTATION_Y, but for the truck/van GLB. */
+const TRUCK_GLB_ROTATION_Y = 0;
+
+/** Bakes the loaded truck.glb into instancing-ready {geometry, material}, or null if it hasn't loaded yet. */
+export function buildTruckGLB() {
+  const baked = assetLoader.getBakedGeometry('truck');
+  if (!baked) return null;
+  if (TRUCK_GLB_ROTATION_Y) {
+    baked.geometry.rotateY(TRUCK_GLB_ROTATION_Y);
+  }
+  return baked;
+}
+
+/** A flat glow plane lying on the ground ahead of a vehicle's front bumper, for a headlight cone at night. */
+export function buildHeadlightGeometry() {
+  const width = 0.3;
+  const length = 0.6;
+  const geo = new THREE.PlaneGeometry(width, length);
+  geo.rotateX(Math.PI / 2); // lie flat, local +Y (length) becomes +Z (forward)
+  geo.translate(0, 0.01, length / 2 + 0.2);
+  return geo;
 }
 
 /** A boxier delivery/collector van: taller single cargo box, no separate cabin step. */

@@ -19,6 +19,9 @@ const gameConfig = fs.existsSync(configPath)
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  server: {
+    port: Number(process.env.PORT) || 5173,
+  },
   define: {
     __GAME_CONFIG__: JSON.stringify(gameConfig),
   },

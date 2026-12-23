@@ -7,6 +7,25 @@
 
 import * as THREE from 'three';
 import { palette, buildingVariants } from '../../../data/palette.js';
+import { assetLoader } from '../AssetLoader.js';
+import { makeGlowTexture } from '../glowTexture.js';
+
+/** Builds a soft additive-blended "lit window" glow, hidden until Renderer toggles it on at night. */
+function buildWindowGlow() {
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: makeGlowTexture(palette.windowLit),
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  sprite.scale.set(0.35, 0.35, 1);
+  sprite.position.set(0, 0.35, 0.45);
+  sprite.visible = false;
+  sprite.userData.isNightGlow = true;
+  return sprite;
+}
 
 /** Small seeded PRNG (mulberry32) so building variation is deterministic. */
 function makeRng(seed) {
@@ -85,8 +104,24 @@ export function buildBuildingMesh(buildingId, seed, level, size) {
   const d = fh * 0.86;
 
   switch (buildingId) {
-    case 'cottage':
-    case 'terrace': {
+    case 'cottage': {
+      const glb = assetLoader.get('house', seed);
+      if (glb) {
+        group.add(glb);
+        group.add(buildWindowGlow());
+        break;
+      }
+      // Falls through to the terrace's procedural shape until the GLB loads.
+    }
+    // eslint-disable-next-line no-fallthrough
+    case 'terrace':
+    case 'familyHouse': {
+      const glb = assetLoader.get(buildingId, seed);
+      if (glb) {
+        group.add(glb);
+        group.add(buildWindowGlow());
+        break;
+      }
       const h = 0.8 + level * 0.15;
       const body = box(w, h, d, wallColor);
       body.position.y = h / 2;
@@ -113,6 +148,11 @@ export function buildBuildingMesh(buildingId, seed, level, size) {
     case 'cornerShop':
     case 'market':
     case 'supermarket': {
+      const glb = buildingId !== 'market' ? assetLoader.get(buildingId, seed) : null;
+      if (glb) {
+        group.add(glb);
+        break;
+      }
       const h = buildingId === 'supermarket' ? 1.0 : 0.9;
       const body = box(w, h, d, wallColor);
       body.position.y = h / 2;
@@ -124,6 +164,11 @@ export function buildBuildingMesh(buildingId, seed, level, size) {
       break;
     }
     case 'marketStall': {
+      const glb = assetLoader.get('marketStall', seed);
+      if (glb) {
+        group.add(glb);
+        break;
+      }
       const tableH = 0.32;
       const table = box(w * 0.75, tableH, d * 0.75, palette.wallBrown ?? wallColor);
       table.position.y = tableH / 2;
@@ -181,6 +226,11 @@ export function buildBuildingMesh(buildingId, seed, level, size) {
       break;
     }
     case 'generator': {
+      const glb = assetLoader.get('generator', seed);
+      if (glb) {
+        group.add(glb);
+        break;
+      }
       // Small shed with a tall exhaust stack and a yellow power stripe.
       const shed = box(w * 0.8, 0.5, d * 0.7, palette.wallGrey);
       shed.position.y = 0.25;
@@ -195,6 +245,11 @@ export function buildBuildingMesh(buildingId, seed, level, size) {
       break;
     }
     case 'pumpHouse': {
+      const glb = assetLoader.get('pumpHouse', seed);
+      if (glb) {
+        group.add(glb);
+        break;
+      }
       // Little brick-blue pump house with a pipe and a water tank on top.
       const body = box(w * 0.75, 0.5, d * 0.75, palette.wallBlue);
       body.position.y = 0.25;
@@ -248,6 +303,13 @@ export function buildBuildingMesh(buildingId, seed, level, size) {
     }
     case 'park':
     case 'fountain': {
+      if (buildingId === 'park') {
+        const glb = assetLoader.get('park', seed);
+        if (glb) {
+          group.add(glb);
+          break;
+        }
+      }
       const base = new THREE.Mesh(new THREE.CylinderGeometry(w / 2.2, w / 2.2, 0.08, 10), mat(palette.grassDry));
       base.position.y = 0.04;
       group.add(base);
@@ -288,6 +350,12 @@ export function buildNatureMesh(seed) {
   const rng = makeRng(seed);
   const group = new THREE.Group();
   if (rng() > 0.25) {
+    const glb = assetLoader.get('tree', seed);
+    if (glb) {
+      glb.rotation.y = rng() * Math.PI * 2;
+      group.add(glb);
+      return group;
+    }
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.35, 6), mat(palette.treeTrunk));
     trunk.position.y = 0.175;
     group.add(trunk);
@@ -295,6 +363,12 @@ export function buildNatureMesh(seed) {
     leaf.position.y = 0.55;
     group.add(leaf);
   } else {
+    const glb = assetLoader.get('rock', seed);
+    if (glb) {
+      glb.rotation.y = rng() * Math.PI * 2;
+      group.add(glb);
+      return group;
+    }
     const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), mat(palette.wallGrey));
     rock.position.y = 0.12;
     rock.rotation.set(rng(), rng(), rng());
