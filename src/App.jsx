@@ -302,7 +302,7 @@ export default function App() {
 
   /** Snapshot of every current coin bubble's building/amount, for the transaction log — see events.log in client.js. */
   const snapshotBubbles = useCallback(
-    (g) => Array.from(g.coinBubbles.entries()).map(([buildingId, v]) => ({ buildingId, amount: v.amount })),
+    (g) => Array.from(g.coinBubbles.entries()).map(([buildingId, v]) => ({ buildingId, type: v.type, amount: v.amount })),
     [],
   );
 
@@ -330,7 +330,7 @@ export default function App() {
       if (!b) continue;
       const screen = renderer.worldToScreen(b.x + b.w / 2, 1.1, b.z + b.h / 2);
       if (!screen) continue;
-      out.push({ buildingId: id, amount: v.amount, late: v.late, arrears: v.arrears, x: screen.x, y: screen.y });
+      out.push({ buildingId: id, type: v.type, amount: v.amount, late: v.late, arrears: v.arrears, x: screen.x, y: screen.y });
     }
     return out;
   });
@@ -473,7 +473,8 @@ export default function App() {
             completedGoalIds: game.goalSystem.completedIds,
             currentGoalId: game.goalSystem.current?.id,
           });
-        } else if (/^Evicted \d+ tenant|was evicted\.$/.test(t.text)) sound.eviction();
+        } else if (/^Milestone:/.test(t.text)) sound.fanfare();
+        else if (/^Evicted \d+ tenant|was evicted\.$/.test(t.text)) sound.eviction();
         else if (/ moved into /.test(t.text)) sound.tenantMoveIn();
         else if (/^Overdrawn:/.test(t.text)) sound.overdrawnWarning();
         else if (/is now connected to a trade route|lost its trade route connection|^Council grant received/.test(t.text)) sound.toast();

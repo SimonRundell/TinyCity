@@ -32,6 +32,33 @@ describe('rentLevel assignment on placement', () => {
   });
 });
 
+describe('rateOwed assignment on placement', () => {
+  it('starts a commercial building at 0 owed (nothing due yet)', () => {
+    const world = new World(24, 48);
+    const id = world.placeBuilding(5, 5, 'cornerShop');
+    expect(world.buildings.get(id).rateOwed).toBe(0);
+  });
+
+  it('leaves housing and decor buildings unrateable (null) — they have their own rent, or no income at all', () => {
+    const world = new World(24, 48);
+    const cottageId = world.placeBuilding(5, 5, 'cottage');
+    const parkId = world.placeBuilding(8, 5, 'park');
+    expect(world.buildings.get(cottageId).rateOwed).toBeNull();
+    expect(world.buildings.get(parkId).rateOwed).toBeNull();
+  });
+
+  it('backfills rateOwed on deserialize for a commercial building from a save predating this feature', () => {
+    const world = new World(24, 48);
+    const id = world.placeBuilding(5, 5, 'cornerShop');
+    const data = world.serialize();
+    const buildingEntry = data.buildings.find(([bid]) => bid === id);
+    delete buildingEntry[1].rateOwed; // simulate an old save with no rateOwed field at all
+
+    const restored = World.deserialize(data);
+    expect(restored.buildings.get(id).rateOwed).toBe(0);
+  });
+});
+
 describe('border stubs', () => {
   it('places a permanent road tile at each of the 4 corners on construction', () => {
     const world = new World(24, 48);
@@ -67,6 +94,23 @@ describe('border stubs', () => {
     world.placeRoad(5, 5);
     expect(world.removeRoad(5, 5)).toBe(true);
     expect(world.getTile(5, 5).type).not.toBe(TILE_ROAD);
+  });
+
+  it("is excluded from roadTileCount, so the \"Build a road\" goal can't complete itself before the player has placed one", () => {
+    const world = new World(24, 48);
+    expect(world.roadTileCount()).toBe(0);
+  });
+
+  it('counts an ordinary road tile the player placed themselves', () => {
+    const world = new World(24, 48);
+    world.placeRoad(5, 5);
+    expect(world.roadTileCount()).toBe(1);
+  });
+
+  it('still excludes a border tile from roadTileCount even after the player repaves it', () => {
+    const world = new World(24, 48);
+    world.placeRoad(0, 0, 'avenue'); // (0,0) is a border-stub corner
+    expect(world.roadTileCount()).toBe(0);
   });
 
   it('is re-applied on deserialize even for a save predating this feature', () => {

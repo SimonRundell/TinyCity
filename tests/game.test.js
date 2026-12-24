@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { Game } from '../src/engine/Game.js';
+import { Game, CASH_MILESTONES } from '../src/engine/Game.js';
+import { buildingsById } from '../src/data/buildings.js';
 
 describe('repairDuplicateTenantHomes', () => {
   it('strips a tenant from any building that is not their actual home', () => {
@@ -244,5 +245,312 @@ describe('migration tracking', () => {
     expect(game.pendingWeeklyReport.netMigration).toBe(1);
     expect(game.weekAccumMoveIns).toBe(0);
     expect(game.weekAccumMoveOuts).toBe(0);
+  });
+});
+
+describe('checkCashMilestones', () => {
+  it('fires a toast exactly once when cash first crosses a milestone', () => {
+    const game = new Game({ startingCash: 0, gridStart: 20, gridMax: 40, ticksPerGameDay: 60, debug: false });
+    game.cash = 25000;
+
+    game.checkCashMilestones();
+    expect(game.cashMilestonesReached.has(25000)).toBe(true);
+    expect(game.toasts.some((t) => t.text === 'Milestone: £25,000 in the bank!')).toBe(true);
+
+    game.toasts = [];
+    game.checkCashMilestones();
+    expect(game.toasts.length).toBe(0);
+  });
+
+  it('never re-fires a milestone after cash drops back below it', () => {
+    const game = new Game({ startingCash: 0, gridStart: 20, gridMax: 40, ticksPerGameDay: 60, debug: false });
+    game.cash = 25000;
+    game.checkCashMilestones();
+    expect(game.cashMilestonesReached.has(25000)).toBe(true);
+
+    game.cash = 1000;
+    game.toasts = [];
+    game.checkCashMilestones();
+    expect(game.toasts.length).toBe(0);
+
+    game.cash = 25000;
+    game.toasts = [];
+    game.checkCashMilestones();
+    expect(game.toasts.length).toBe(0);
+    expect(game.cashMilestonesReached.has(25000)).toBe(true);
+  });
+
+  it('fires every milestone crossed at once, in a single pass', () => {
+    const game = new Game({ startingCash: 0, gridStart: 20, gridMax: 40, ticksPerGameDay: 60, debug: false });
+    game.cash = 100000;
+
+    game.checkCashMilestones();
+
+    expect(game.cashMilestonesReached.has(25000)).toBe(true);
+    expect(game.cashMilestonesReached.has(50000)).toBe(true);
+    expect(game.cashMilestonesReached.has(75000)).toBe(true);
+    expect(game.cashMilestonesReached.has(100000)).toBe(true);
+    expect(game.cashMilestonesReached.has(250000)).toBe(false);
+    // pushToast caps the toast stack at 3, so only the last 3 of the 4
+    // milestones crossed in this single pass are still queued — the
+    // reached-set above is the real source of truth, not the toast count.
+    expect(game.toasts.length).toBe(3);
+    expect(game.toasts.map((t) => t.text)).toEqual([
+      'Milestone: £50,000 in the bank!',
+      'Milestone: £75,000 in the bank!',
+      'Milestone: £100,000 in the bank!',
+    ]);
+  });
+
+  it('excludes an outstanding loan balance from the cash counted toward a milestone', () => {
+    const game = new Game({ startingCash: 0, gridStart: 20, gridMax: 40, ticksPerGameDay: 60, debug: false });
+    game.cash = 30000;
+    game.loan = { principal: 20000, rate: 0.1, termWeeks: 20, weeksRemaining: 20, weeklyPayment: 1000, totalRepayment: 22000 };
+
+    game.checkCashMilestones();
+
+    // Owed balance (1000 * 20 = 20000) brings net cash to 10000 — below 25000.
+    expect(game.cashMilestonesReached.has(25000)).toBe(false);
+    expect(game.toasts.length).toBe(0);
+  });
+
+  it('round-trips reached milestones through serialize/deserialize without re-firing', () => {
+    const game = new Game({ startingCash: 0, gridStart: 20, gridMax: 40, ticksPerGameDay: 60, debug: false });
+    game.cash = 25000;
+    game.checkCashMilestones();
+    const data = game.serialize();
+
+    const reloaded = new Game({ startingCash: 0, gridStart: 20, gridMax: 40, ticksPerGameDay: 60, debug: false });
+    reloaded.deserialize(data);
+    reloaded.toasts = [];
+    reloaded.checkCashMilestones();
+
+    expect(reloaded.cashMilestonesReached.has(25000)).toBe(true);
+    expect(reloaded.toasts.length).toBe(0);
+  });
+
+  it('backfills already-passed milestones silently for a save that predates this feature', () => {
+    const game = new Game({ startingCash: 0, gridStart: 20, gridMax: 40, ticksPerGameDay: 60, debug: false });
+    game.cash = 60000;
+    const data = game.serialize();
+    delete data.cashMilestonesReached; // simulate an older save shape
+
+    const reloaded = new Game({ startingCash: 0, gridStart: 20, gridMax: 40, ticksPerGameDay: 60, debug: false });
+    reloaded.deserialize(data);
+
+    expect(reloaded.cashMilestonesReached.has(25000)).toBe(true);
+    expect(reloaded.cashMilestonesReached.has(50000)).toBe(true);
+    expect(reloaded.cashMilestonesReached.has(75000)).toBe(false);
+    expect(reloaded.toasts.some((t) => /^Milestone:/.test(t.text))).toBe(false);
+  });
+
+  it('has a sensible escalating ladder', () => {
+    expect(CASH_MILESTONES).toEqual([25000, 50000, 75000, 100000, 250000, 500000, 1000000]);
+  });
+});
+
+describe('business rates (Silver coin)', () => {
+  // marketStall needs no power/water (power:0, water:0), so runDay()'s own
+  // refreshUtilities() call can't reset the connected/powered/watered flags
+  // forced below back to false — a building with real power/water demand
+  // (e.g. cornerShop) would otherwise get un-served the moment runDay runs,
+  // since there's no real generator/pump house in this minimal test setup.
+  function placeServedCommercial(game, buildingId = 'marketStall') {
+    const id = game.world.placeBuilding(0, 0, buildingId);
+    const b = game.world.buildings.get(id);
+    b.connected = true;
+    b.powered = true;
+    b.watered = true;
+    return { id, b };
+  }
+
+  it('accrues 4x the weekly rate as a Silver coin on the building\'s own due day (derived from its id)', () => {
+    const game = new Game({ startingCash: 1000, gridStart: 20, gridMax: 40, ticksPerGameDay: 60, debug: false });
+    const { id, b } = placeServedCommercial(game); // first building placed always gets id 'b1', due offset 1 % 28 = 1
+
+    game.runDay(); // gameDay 0 -> 1, matches offset 1
+
+    expect(b.rateOwed).toBe(buildingsById.marketStall.income * 4);
+    expect(game.coinBubbles.get(id)).toEqual({ type: 'rate', amount: buildingsById.marketStall.income * 4, late: false, arrears: false });
+  });
+
+  it('does not accrue before the 28-day cycle comes round', () => {
+    const game = new Game({ startingCash: 1000, gridStart: 20, gridMax: 40, ticksPerGameDay: 60, debug: false });
+    const { b } = placeServedCommercial(game);
+
+    game.runDay(); // day 1: due, accrues
+    expect(b.rateOwed).toBeGreaterThan(0);
+    const owedAfterFirstDue = b.rateOwed;
+
+    for (let i = 0; i < 27; i++) game.runDay(); // days 2..28: not due again yet (next due is day 29)
+    expect(b.rateOwed).toBe(owedAfterFirstDue); // unchanged — not re-accrued, and not collected either
+  });
+
+  it('does not stack a second amount on top of an uncollected one, then accrues again once collected and the next cycle comes round', () => {
+    const game = new Game({ startingCash: 1000, gridStart: 20, gridMax: 40, ticksPerGameDay: 60, debug: false });
+    const { id, b } = placeServedCommercial(game);
+
+    game.runDay(); // day 1: due
+    const firstAmount = b.rateOwed;
+    game.collectCoin(id); // collect it — rateOwed back to 0
+    expect(b.rateOwed).toBe(0);
+
+    for (let i = 0; i < 27; i++) game.runDay(); // days 2..28
+    expect(b.rateOwed).toBe(0); // next due day is day 29, not yet
+    game.runDay(); // day 29 = 1 % 28, due again
+    expect(b.rateOwed).toBe(firstAmount);
+  });
+
+  it('collectCoin pays a Silver coin in full, with no fee and no effect on the rent combo', () => {
+    const game = new Game({ startingCash: 1000, gridStart: 20, gridMax: 40, ticksPerGameDay: 60, debug: false });
+    game.goalSystem.current = null; // isolate this test from the scripted goal chain's own cash rewards
+    const { id, b } = placeServedCommercial(game);
+    b.rateOwed = 500;
+    game.rebuildCoinBubbles();
+    const cashBefore = game.cash;
+
+    const amount = game.collectCoin(id);
+
+    expect(amount).toBe(500);
+    expect(game.cash).toBe(cashBefore + 500);
+    expect(game.combo).toBe(0);
+    expect(game.weekAccumCommerce).toBe(500);
+    expect(game.coinBubbles.has(id)).toBe(false);
+  });
+
+  it('collectAll applies rent\'s 5% fee and business rates\' 7.5% fee separately in one sweep', () => {
+    const game = new Game({ startingCash: 1000, gridStart: 20, gridMax: 40, ticksPerGameDay: 60, debug: false });
+    game.goalSystem.current = null; // isolate this test from the scripted goal chain's own cash rewards
+    const homeId = game.world.placeBuilding(0, 0, 'cottage');
+    const home = game.world.buildings.get(homeId);
+    const tenant = game.tenantSystem.createTenant(homeId);
+    tenant.rentOwed = 100;
+    tenant.rentDue = true;
+    home.tenantIds.push(tenant.id);
+    const { id: rateId, b: rateBuilding } = placeServedCommercial(game, 'marketStall');
+    rateBuilding.rateOwed = 200;
+    game.rebuildCoinBubbles();
+
+    const result = game.collectAll();
+
+    const expectedRentNet = 100 - Math.round(100 * 0.05);
+    const expectedRateNet = 200 - Math.round(200 * 0.075);
+    expect(result.total).toBe(expectedRentNet + expectedRateNet);
+    expect(result.fee).toBe(Math.round(100 * 0.05) + Math.round(200 * 0.075));
+    expect(result.count).toBe(2);
+    expect(game.weekAccumIncome).toBe(expectedRentNet);
+    expect(game.weekAccumCommerce).toBe(expectedRateNet);
+    expect(game.coinBubbles.size).toBe(0);
+    expect(rateBuilding.rateOwed).toBe(0);
+  });
+
+  it('does not count a rates-only Collect All toward the "collect your first rent" tracker', () => {
+    const game = new Game({ startingCash: 1000, gridStart: 20, gridMax: 40, ticksPerGameDay: 60, debug: false });
+    const { b } = placeServedCommercial(game);
+    b.rateOwed = 200;
+    game.rebuildCoinBubbles();
+
+    game.collectAll();
+
+    expect(game.rentClicksCollected).toBe(0);
+  });
+});
+
+describe('"Build a road" goal (g1)', () => {
+  it('does not complete on a fresh city — the 4 permanent border-stub road tiles do not count', () => {
+    const game = new Game({ startingCash: 1000, gridStart: 20, gridMax: 40, ticksPerGameDay: 60, debug: false });
+    game.checkGoal();
+    expect(game.goalSystem.completedIds).not.toContain('g1');
+    expect(game.toasts.some((t) => /^Goal complete: Build a road\./.test(t.text))).toBe(false);
+  });
+
+  it('completes once the player places their own road tile', () => {
+    const game = new Game({ startingCash: 1000, gridStart: 20, gridMax: 40, ticksPerGameDay: 60, debug: false });
+    game.placeRoadLine([[5, 5]], 'street');
+    game.checkGoal();
+    expect(game.goalSystem.completedIds).toContain('g1');
+    expect(game.toasts.some((t) => /^Goal complete: Build a road\./.test(t.text))).toBe(true);
+  });
+});
+
+describe('tierProgress', () => {
+  it('reports the population gap for a fresh city still at tier 1 (Hamlet)', () => {
+    const game = new Game({ startingCash: 1000, gridStart: 20, gridMax: 40, ticksPerGameDay: 60, debug: false });
+    const text = game.tierProgress();
+    expect(text).toMatch(/^To reach Village tier:/);
+    expect(text).toMatch(/20 more population/);
+    expect(text).toMatch(/build a Corner Shop/);
+  });
+
+  it('drops a requirement from the gap list once it is met', () => {
+    const game = new Game({ startingCash: 1000, gridStart: 20, gridMax: 40, ticksPerGameDay: 60, debug: false });
+    game.world.placeBuilding(0, 0, 'cornerShop');
+    const text = game.tierProgress();
+    expect(text).not.toMatch(/Corner Shop/);
+    expect(text).toMatch(/20 more population/);
+  });
+
+  it('returns null once already at the top tier', () => {
+    const game = new Game({ startingCash: 1000, gridStart: 20, gridMax: 40, ticksPerGameDay: 60, debug: false });
+    game.tier = 5;
+    expect(game.tierProgress()).toBeNull();
+  });
+});
+
+describe('bulldozeBuilding tenant relocation', () => {
+  it('relocates a happy tenant to another vacant home instead of evicting them', () => {
+    const game = new Game({ startingCash: 1000, gridStart: 20, gridMax: 40, ticksPerGameDay: 60, debug: false });
+    const homeId = game.world.placeBuilding(0, 0, 'cottage');
+    const home = game.world.buildings.get(homeId);
+    home.connected = true; home.powered = true; home.watered = true;
+    const otherId = game.world.placeBuilding(2, 0, 'cottage');
+    const other = game.world.buildings.get(otherId);
+    other.connected = true; other.powered = true; other.watered = true;
+    const tenant = game.tenantSystem.createTenant(homeId);
+    tenant.happiness = 75;
+    home.tenantIds.push(tenant.id);
+
+    game.bulldozeBuilding(homeId);
+
+    expect(game.tenantSystem.tenants.has(tenant.id)).toBe(true);
+    expect(tenant.homeId).toBe(otherId);
+    expect(other.tenantIds).toContain(tenant.id);
+    expect(game.weekAccumMoveOuts).toBe(0);
+    expect(game.toasts.some((t) => /relocated/.test(t.text))).toBe(true);
+  });
+
+  it('evicts an unhappy tenant (<=60%) rather than relocating them', () => {
+    const game = new Game({ startingCash: 1000, gridStart: 20, gridMax: 40, ticksPerGameDay: 60, debug: false });
+    const homeId = game.world.placeBuilding(0, 0, 'cottage');
+    const home = game.world.buildings.get(homeId);
+    home.connected = true; home.powered = true; home.watered = true;
+    const otherId = game.world.placeBuilding(2, 0, 'cottage');
+    const other = game.world.buildings.get(otherId);
+    other.connected = true; other.powered = true; other.watered = true;
+    const tenant = game.tenantSystem.createTenant(homeId);
+    tenant.happiness = 50;
+    home.tenantIds.push(tenant.id);
+
+    game.bulldozeBuilding(homeId);
+
+    expect(game.tenantSystem.tenants.has(tenant.id)).toBe(false);
+    expect(other.tenantIds).not.toContain(tenant.id);
+    expect(game.weekAccumMoveOuts).toBe(1);
+    expect(game.toasts.some((t) => /left town/.test(t.text))).toBe(true);
+  });
+
+  it('falls back to leaving town when a happy tenant has no vacancy to relocate to', () => {
+    const game = new Game({ startingCash: 1000, gridStart: 20, gridMax: 40, ticksPerGameDay: 60, debug: false });
+    const homeId = game.world.placeBuilding(0, 0, 'cottage');
+    const home = game.world.buildings.get(homeId);
+    home.connected = true; home.powered = true; home.watered = true;
+    const tenant = game.tenantSystem.createTenant(homeId);
+    tenant.happiness = 90;
+    home.tenantIds.push(tenant.id);
+
+    game.bulldozeBuilding(homeId);
+
+    expect(game.tenantSystem.tenants.has(tenant.id)).toBe(false);
+    expect(game.weekAccumMoveOuts).toBe(1);
   });
 });

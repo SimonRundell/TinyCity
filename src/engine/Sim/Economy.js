@@ -20,7 +20,7 @@ export const RENT_LEVEL_MAX = 3;
 export const RENT_DECAY_RATE = 0.75;
 
 /** Chebyshev tile distance between two building roots (good enough for radius checks). */
-function tileDistance(a, b) {
+export function tileDistance(a, b) {
   return Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
 }
 
@@ -71,12 +71,12 @@ export function recomputeHappiness(world, tenantSystem, traffic, costIndex = 1) 
       if (b.id === home.id) continue;
       const def = buildingsById[b.buildingId];
       const dist = tileDistance(home, b);
-      if (def.category === 'jobs' && def.id !== 'factory' && dist <= 8) nearShop = true;
+      if (def.category === 'jobs' && !def.industrial && dist <= 8) nearShop = true;
       if (def.id === 'market' && dist <= 8) nearShop = true;
-      if ((def.id === 'park' || def.id === 'fountain' || def.id === 'tree') && dist <= 4) nearPark = true;
-      if ((def.id === 'clinic' || def.id === 'school') && dist <= (def.radius || 6)) nearClinicOrSchool += 1;
+      if (def.category === 'decor' && dist <= 4) nearPark = true;
+      if (def.category === 'service' && dist <= (def.radius || 6)) nearClinicOrSchool += 1;
       if (def.happiness < 0 && dist <= 4) noise += Math.abs(def.happiness);
-      if (def.id === 'factory' && dist <= 6) pollution = 6;
+      if (def.industrial && dist <= 6) pollution = 6;
       if (def.id === 'powerPlant' && dist <= 6) pollution = Math.max(pollution, 6);
     }
 
@@ -245,13 +245,37 @@ export function weeklyUpkeep(world) {
 export const LOCAL_ONLY_FACTOR = 0.4;
 
 /**
- * Total weekly "business rates" paid to the player by every connected,
- * powered and watered non-housing building, scaled by each building's own
- * rate dial (`rentLevel`, same RENT_LEVEL_MIN-RENT_LEVEL_MAX mechanic and
- * Rent Manager controls as housing — see Game.setRent/adjustRentMany). Workshops and Factories
- * (`tradeDependent`) only earn their full rate while the road network
- * reaches a border stub (see `RoadGraph.reachableFrom`); otherwise they
- * still sell locally, but at a reduced rate.
+ * One building's weekly "business rate", scaled by its own rate dial
+ * (`rentLevel`, same RENT_LEVEL_MIN-RENT_LEVEL_MAX mechanic and Rent
+ * Manager controls as housing — see Game.setRent/adjustRentMany).
+ * Workshops/Factories (`tradeDependent`) only earn the full rate while the
+ * road network reaches a border stub (see `RoadGraph.reachableFrom`);
+ * otherwise they still sell locally, but at a reduced rate. Returns 0 for a
+ * building with no income, or one not connected/powered/watered.
+ * @param {import('../World.js').World} world
+ * @param {object} b a world building instance
+ * @param {Set<string>} borderReachable tile keys reachable from a border stub
+ * @returns {number}
+ */
+export function buildingWeeklyRate(world, b, borderReachable) {
+  const def = buildingsById[b.buildingId];
+  if (!def.income) return 0;
+  if (!b.connected || !b.powered || !b.watered) return 0;
+  let amount = def.income * (b.rentLevel ?? 1);
+  if (def.tradeDependent) {
+    const roadKey = nearestRoadToBuilding(world, b);
+    const tradeConnected = !!roadKey && borderReachable.has(roadKey);
+    if (!tradeConnected) amount *= LOCAL_ONLY_FACTOR;
+  }
+  return amount;
+}
+
+/**
+ * Total weekly "business rates" run-rate across every connected, powered
+ * and watered non-housing building — see `buildingWeeklyRate` for the
+ * per-building calculation. Informational only: actual income now arrives
+ * in a lump every 28 days per building (`Game.runDay`'s silver-coin
+ * accrual), not as a continuous daily payment.
  * @param {import('../World.js').World} world
  * @param {Set<string>} borderReachable tile keys reachable from a border stub
  * @returns {number}
@@ -259,16 +283,7 @@ export const LOCAL_ONLY_FACTOR = 0.4;
 export function weeklyCommercialIncome(world, borderReachable) {
   let total = 0;
   for (const b of world.buildings.values()) {
-    const def = buildingsById[b.buildingId];
-    if (!def.income) continue;
-    if (!b.connected || !b.powered || !b.watered) continue;
-    let amount = def.income * (b.rentLevel ?? 1);
-    if (def.tradeDependent) {
-      const roadKey = nearestRoadToBuilding(world, b);
-      const tradeConnected = !!roadKey && borderReachable.has(roadKey);
-      if (!tradeConnected) amount *= LOCAL_ONLY_FACTOR;
-    }
-    total += amount;
+    total += buildingWeeklyRate(world, b, borderReachable);
   }
   return total;
 }

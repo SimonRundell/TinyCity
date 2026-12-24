@@ -9,7 +9,7 @@ const gameConfig = fs.existsSync(configPath)
   ? JSON.parse(fs.readFileSync(configPath, 'utf-8'))
   : {
       startingCash: 5000,
-      gridStart: 24,
+      gridStart: 48,
       gridMax: 48,
       ticksPerGameDay: 120,
       autosaveSeconds: 30,

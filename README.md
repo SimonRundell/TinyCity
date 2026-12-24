@@ -101,6 +101,26 @@ Tips:
 - There's no game over. If cash goes negative you can accept a one-off council
   grant per tier while you recover.
 
+## City tiers
+
+Reaching a tier is what unlocks its row of new buildings (see `src/data/tiers.js`
+for the exact unlock lists). The in-game advice panel reports exactly what's
+still missing for *your* city — the table below is the same source of truth,
+for reference:
+
+| Tier | Name | Requirement |
+| --- | --- | --- |
+| 1 | Hamlet | (start) |
+| 2 | Village | 20 population, and a Corner Shop |
+| 3 | Town | 60 population, 55 average happiness, and a School |
+| 4 | Borough | 150 population, and 2 consecutive profitable weeks |
+| 5 | City | 320 population, and 60 average happiness |
+
+A big, dense city can clear the population bar for a tier well before its
+happiness or specific-building requirement is met — if you're stuck, check
+the advice panel for which of the remaining conditions is actually blocking
+you.
+
 ## Launching it (Windows / PowerShell)
 
 Prerequisites: Node.js LTS and npm.

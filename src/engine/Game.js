@@ -23,6 +23,7 @@ import {
   collectTenantRent,
   weeklyUpkeep,
   weeklyCommercialIncome,
+  buildingWeeklyRate,
   computeCapacityDemand,
   computeInterestRate,
   computeCostIndex,
@@ -34,6 +35,9 @@ import {
 import { buildings, buildingsById } from '../data/buildings.js';
 import { tiers } from '../data/tiers.js';
 import { scriptedGoals } from '../data/goals.js';
+
+/** One-off cash milestones (see Game.checkCashMilestones) — each fires its toast/fanfare at most once per city, ever. */
+export const CASH_MILESTONES = [25000, 50000, 75000, 100000, 250000, 500000, 1000000];
 
 export class Game {
   /** @param {{startingCash:number, gridStart:number, gridMax:number, ticksPerGameDay:number, debug:boolean}} config */
@@ -90,6 +94,7 @@ export class Game {
     this.weekAccumLoanRepayment = 0;
     this.weekAccumMoveIns = 0;
     this.weekAccumMoveOuts = 0;
+    this.cashMilestonesReached = new Set();
     this.snapshotDirty = true;
   }
 
@@ -105,6 +110,7 @@ export class Game {
     if (this.world) {
       this.checkTierUp();
       this.checkGoal();
+      this.checkCashMilestones();
     }
     for (const fn of this.listeners) fn();
   }
@@ -197,10 +203,22 @@ export class Game {
     if (!b) return false;
     const def = buildingsById[b.buildingId];
     const idLabel = `#${buildingId.replace(/^b/, '')}`;
-    const residentCount = b.tenantIds.length;
     const workerCount = b.jobTenantIds.length;
-    this.weekAccumMoveOuts += residentCount;
-    for (const tid of [...b.tenantIds]) this.tenantSystem.removeTenant(tid);
+    // A bulldozed dwelling's tenants aren't automatically out of a home: anyone
+    // happy enough to stick around (>60%) looks for another vacant home in
+    // town instead of leaving outright; only those who leave count as churn.
+    let relocatedCount = 0;
+    let leftTownCount = 0;
+    for (const tid of [...b.tenantIds]) {
+      const tenant = this.tenantSystem.tenants.get(tid);
+      if (tenant && tenant.happiness > 60 && this.tenantSystem.relocateTenant(this.world, tenant, buildingId)) {
+        relocatedCount += 1;
+      } else {
+        this.tenantSystem.removeTenant(tid);
+        leftTownCount += 1;
+      }
+    }
+    this.weekAccumMoveOuts += leftTownCount;
     for (const tid of b.jobTenantIds) {
       const worker = this.tenantSystem.tenants.get(tid);
       if (worker) this.tenantSystem.releaseJob(worker);
@@ -210,7 +228,13 @@ export class Game {
     this.coinBubbles.delete(buildingId);
     this.trafficSystem.onRoadsChanged();
     this.refreshUtilities();
-    if (residentCount > 0) this.pushToast(`${residentCount} tenant(s) moved out when ${def.name} ${idLabel} was bulldozed.`);
+    if (relocatedCount > 0 && leftTownCount > 0) {
+      this.pushToast(`${relocatedCount} tenant(s) relocated and ${leftTownCount} left town when ${def.name} ${idLabel} was bulldozed.`);
+    } else if (relocatedCount > 0) {
+      this.pushToast(`${relocatedCount} tenant(s) relocated when ${def.name} ${idLabel} was bulldozed.`);
+    } else if (leftTownCount > 0) {
+      this.pushToast(`${leftTownCount} tenant(s) left town when ${def.name} ${idLabel} was bulldozed.`);
+    }
     if (workerCount > 0) this.pushToast(`${workerCount} worker(s) lost their job when ${def.name} ${idLabel} was bulldozed.`);
     this.notify();
     return true;
@@ -327,18 +351,23 @@ export class Game {
   rebuildCoinBubbles() {
     const bubbles = new Map();
     for (const b of this.world.buildings.values()) {
-      if (buildingsById[b.buildingId].category !== 'housing') continue;
-      let total = 0;
-      let late = false;
-      let arrears = false;
-      for (const tid of b.tenantIds) {
-        const t = this.tenantSystem.tenants.get(tid);
-        if (!t || !t.rentDue) continue;
-        total += t.rentOwed;
-        if (t.lateDays > 0) late = true;
-        if (t.inArrears) arrears = true;
+      if (buildingsById[b.buildingId].category === 'housing') {
+        let total = 0;
+        let late = false;
+        let arrears = false;
+        for (const tid of b.tenantIds) {
+          const t = this.tenantSystem.tenants.get(tid);
+          if (!t || !t.rentDue) continue;
+          total += t.rentOwed;
+          if (t.lateDays > 0) late = true;
+          if (t.inArrears) arrears = true;
+        }
+        if (total >= 0.5) bubbles.set(b.id, { type: 'rent', amount: Math.round(total), late, arrears });
+      } else if (b.rateOwed > 0) {
+        // Business rates (Silver coin): a flat lump every 28 days, see
+        // runDay — no lateness/arrears concept, so those flags stay false.
+        bubbles.set(b.id, { type: 'rate', amount: Math.round(b.rateOwed), late: false, arrears: false });
       }
-      if (total >= 0.5) bubbles.set(b.id, { amount: Math.round(total), late, arrears });
     }
     this.coinBubbles = bubbles;
   }
@@ -353,40 +382,66 @@ export class Game {
     return total;
   }
 
-  /** Handling fee taken by Collect All, as a fraction of the rent collected. */
+  /** Takes a building's owed business rate (the Silver coin amount). @returns {number} raw amount collected */
+  takeDueRate(building) {
+    const amount = building.rateOwed || 0;
+    building.rateOwed = 0;
+    return amount;
+  }
+
+  /** Handling fee taken by Collect All on rent, as a fraction of the rent collected. */
   static COLLECT_ALL_FEE = 0.05;
+  /** Handling fee taken by Collect All on business rates (Silver coins) — higher than rent's, since a bigger lump sum is at stake. */
+  static COLLECT_ALL_RATE_FEE = 0.075;
 
   /**
-   * Collects every coin bubble in one go. No combo bonus, and a small
-   * handling fee, so clicking individual coins still pays better.
+   * Collects every coin bubble in one go. No combo bonus, and a handling
+   * fee (rent and business rates are feed separately, at their own rates),
+   * so clicking individual coins still pays better.
    * @returns {{total:number, count:number, fee:number}} net cash gained, buildings collected, fee kept back
    */
   collectAll() {
-    let gross = 0;
+    let grossRent = 0;
+    let grossRate = 0;
     let count = 0;
     for (const id of Array.from(this.coinBubbles.keys())) {
       const b = this.world.buildings.get(id);
       if (!b) continue;
-      gross += this.takeDueRent(b);
+      const bubble = this.coinBubbles.get(id);
+      if (bubble.type === 'rate') grossRate += this.takeDueRate(b);
+      else grossRent += this.takeDueRent(b);
       count += 1;
     }
     if (count === 0) return { total: 0, count: 0, fee: 0 };
-    const fee = Math.round(gross * Game.COLLECT_ALL_FEE);
-    const total = Math.round(gross) - fee;
+    const rentFee = Math.round(grossRent * Game.COLLECT_ALL_FEE);
+    const rateFee = Math.round(grossRate * Game.COLLECT_ALL_RATE_FEE);
+    const rentNet = Math.round(grossRent) - rentFee;
+    const rateNet = Math.round(grossRate) - rateFee;
+    const total = rentNet + rateNet;
+    const fee = rentFee + rateFee;
     this.cash += total;
-    this.weekAccumIncome += total;
-    this.rentClicksCollected += 1;
+    this.weekAccumIncome += rentNet;
+    this.weekAccumCommerce += rateNet;
+    if (grossRent > 0) this.rentClicksCollected += 1;
     this.coinBubbles = new Map();
     this.notify();
     return { total, count, fee };
   }
 
-  /** Clicks a coin bubble on a building to collect instantly, with combo bonus. */
+  /** Clicks a coin bubble on a building to collect instantly. Rent gets a combo bonus for quick clicking; business rates are a flat amount, no combo. */
   collectCoin(buildingId) {
     const bubble = this.coinBubbles.get(buildingId);
     if (!bubble) return 0;
     const b = this.world.buildings.get(buildingId);
     if (!b) return 0;
+    if (bubble.type === 'rate') {
+      const total = Math.round(this.takeDueRate(b));
+      this.cash += total;
+      this.weekAccumCommerce += total;
+      this.coinBubbles.delete(buildingId);
+      this.notify();
+      return total;
+    }
     let total = this.takeDueRent(b);
     const now = performance.now();
     this.combo = now - this.lastCollectClickAt < 1500 ? this.combo + 1 : 0;
@@ -786,6 +841,19 @@ export class Game {
     accrueDailyRent(this.world, this.tenantSystem);
     ageUnpaidRent(this.tenantSystem);
     markRentDue(this.tenantSystem, this.weekDay);
+    // Business rates: paid as a lump sum every 28 days per building (a
+    // "Silver coin"), 4x the weekly rate, instead of continuously — each
+    // building's own due day is derived from its id, so they land spread
+    // across the 4-week cycle rather than all together. Only commercial
+    // buildings (non-housing, income>0) participate; housing keeps its own
+    // tenant-level rent. A building already sitting on an uncollected
+    // amount doesn't get a second one stacked on top.
+    for (const b of this.world.buildings.values()) {
+      if (b.rateOwed == null || b.rateOwed > 0) continue;
+      if (!b.connected || !b.powered || !b.watered) continue;
+      if (this.gameDay % 28 !== Number(b.id.slice(1)) % 28) continue;
+      b.rateOwed = Math.round(buildingWeeklyRate(this.world, b, borderReachable) * 4);
+    }
     // Stale duplicate tenant references (see repairDuplicateTenantHomes doc
     // comment) have so far only been scrubbed on save load; running them
     // here too, every rent day, catches any that form mid-session before
@@ -805,10 +873,6 @@ export class Game {
     const upkeep = (weeklyUpkeep(this.world) * this.costIndex) / 7;
     this.cash -= upkeep;
     this.weekAccumUpkeep += upkeep;
-
-    const commerce = weeklyCommercialIncome(this.world, borderReachable) / 7;
-    this.cash += commerce;
-    this.weekAccumCommerce += commerce;
 
     if (this.loan) {
       const dailyLoanPayment = this.loan.weeklyPayment / 7;
@@ -912,8 +976,10 @@ export class Game {
    * just at week's end.
    */
   getAccountsSnapshot() {
+    const borderReachable = this.trafficSystem.graph.reachableFrom(this.world.borderStubs);
     return {
       cash: Math.round(this.cash),
+      weeklyRateRunRate: Math.round(weeklyCommercialIncome(this.world, borderReachable)),
       population: this.tenantSystem.tenants.size,
       jobs: Array.from(this.tenantSystem.tenants.values()).filter((t) => t.jobId).length,
       tier: this.tier,
@@ -974,6 +1040,46 @@ export class Game {
     if (result?.completed) {
       this.cash += result.reward;
       this.pushToast(`Goal complete: ${result.text} +£${result.reward.toLocaleString()}.`);
+    }
+  }
+
+  /**
+   * @returns {string|null} a plain-English list of what's still missing to
+   * reach the next tier (e.g. "To reach Town tier: 12 more average
+   * happiness, and build a School."), or null once already at the top tier.
+   * Reads the same `progressChecks` each tier's `requirement` is built
+   * from (data/tiers.js), so this can never disagree with what actually
+   * unlocks the tier.
+   */
+  tierProgress() {
+    const next = tiers[this.tier]; // tier is 1-indexed, array is 0-indexed, so tiers[this.tier] is the next one up
+    if (!next) return null;
+    const snap = this.buildSnapshotForRules();
+    const gaps = next.progressChecks.filter((c) => !c.met(snap)).map((c) => c.gap(snap));
+    if (gaps.length === 0) return null; // met but hasn't ticked over yet (checkTierUp runs from notify())
+    const buildGaps = gaps.filter((g) => g.startsWith('a ') || g.startsWith('an '));
+    const numberGaps = gaps.filter((g) => !buildGaps.includes(g));
+    const clauses = [...numberGaps];
+    if (buildGaps.length > 0) clauses.push(`build ${buildGaps.join(' and ')}`);
+    return `To reach ${next.name} tier: ${clauses.join(', and ')}.`;
+  }
+
+  /**
+   * Fires a one-off toast (and fanfare, see App.jsx's toast watcher) the
+   * first time this city's cash crosses each milestone in CASH_MILESTONES.
+   * A borrowed loan's remaining balance is subtracted first, so taking out
+   * a big loan can't itself "buy" a milestone — only genuinely earned cash
+   * counts. Once reached, a milestone is permanent for this city: cash
+   * dropping back below it later never re-fires the toast.
+   */
+  checkCashMilestones() {
+    const owed = this.loan ? this.loan.weeklyPayment * this.loan.weeksRemaining : 0;
+    const netCash = this.cash - owed;
+    for (const milestone of CASH_MILESTONES) {
+      if (netCash >= milestone && !this.cashMilestonesReached.has(milestone)) {
+        this.cashMilestonesReached.add(milestone);
+        this.pushToast(`Milestone: £${milestone.toLocaleString()} in the bank!`);
+      }
     }
   }
 
@@ -1085,6 +1191,7 @@ export class Game {
       settings: this.settings,
       interestRate: this.interestRate,
       loan: this.loan,
+      cashMilestonesReached: Array.from(this.cashMilestonesReached),
     };
   }
 
@@ -1129,6 +1236,17 @@ export class Game {
     // a track as "selected".
     if (this.settings.musicTrack && !MUSIC_TRACKS.some((t) => t.id === this.settings.musicTrack)) {
       this.settings.musicTrack = MUSIC_TRACKS[0]?.id ?? null;
+    }
+    if (data.cashMilestonesReached) {
+      this.cashMilestonesReached = new Set(data.cashMilestonesReached);
+    } else {
+      // Backfill for saves predating this feature: silently mark whatever
+      // net cash has already passed as reached, so loading an existing
+      // high-cash city doesn't suddenly fire a barrage of toasts for
+      // milestones it really passed long ago.
+      const owed = this.loan ? this.loan.weeklyPayment * this.loan.weeksRemaining : 0;
+      const netCash = this.cash - owed;
+      this.cashMilestonesReached = new Set(CASH_MILESTONES.filter((m) => netCash >= m));
     }
     this.tenantSystem.backfillRentDays();
     this.repairDuplicateTenantHomes();

@@ -115,7 +115,9 @@ export function buildBuildingMesh(buildingId, seed, level, size) {
     }
     // eslint-disable-next-line no-fallthrough
     case 'terrace':
-    case 'familyHouse': {
+    case 'familyHouse':
+    case 'bungalow':
+    case 'bnb': {
       const glb = assetLoader.get(buildingId, seed);
       if (glb) {
         group.add(glb);
@@ -133,8 +135,9 @@ export function buildBuildingMesh(buildingId, seed, level, size) {
       break;
     }
     case 'flats':
-    case 'tower': {
-      const floors = buildingId === 'tower' ? 4 + level : 3 + level;
+    case 'tower':
+    case 'penthouseApartments': {
+      const floors = buildingId === 'tower' || buildingId === 'penthouseApartments' ? 4 + level : 3 + level;
       const h = floors * 0.55;
       const body = box(w * 0.9, h, d * 0.9, wallColor);
       body.position.y = h / 2;
@@ -147,7 +150,14 @@ export function buildBuildingMesh(buildingId, seed, level, size) {
     }
     case 'cornerShop':
     case 'market':
-    case 'supermarket': {
+    case 'supermarket':
+    case 'cafe':
+    case 'fastFoodOutlet':
+    case 'restaurant':
+    case 'fancyRestaurant':
+    case 'villagePub':
+    case 'townPub':
+    case 'cityPub': {
       const glb = buildingId !== 'market' ? assetLoader.get(buildingId, seed) : null;
       if (glb) {
         group.add(glb);
@@ -194,12 +204,18 @@ export function buildBuildingMesh(buildingId, seed, level, size) {
     case 'workshop':
     case 'office':
     case 'factory':
-    case 'shoppingMall': {
-      const h = buildingId === 'factory' ? 1.4 : buildingId === 'shoppingMall' ? 1.2 : 1.1;
+    case 'shoppingMall':
+    case 'largeFactory':
+    case 'distributionCentre':
+    case 'highriseOffice':
+    case 'nightclub':
+    case 'motel': {
+      const industrialChimney = buildingId === 'factory' || buildingId === 'largeFactory';
+      const h = buildingId === 'factory' ? 1.4 : buildingId === 'shoppingMall' ? 1.2 : industrialChimney ? 1.3 : 1.1;
       const body = box(w, h, d, wallColor);
       body.position.y = h / 2;
       group.add(body);
-      if (buildingId === 'factory') {
+      if (industrialChimney) {
         const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 1.3, 8), mat(palette.roofSlate));
         chimney.position.set(w / 3, h + 0.6, d / 3);
         chimney.castShadow = true;
@@ -210,11 +226,25 @@ export function buildBuildingMesh(buildingId, seed, level, size) {
         awning.position.set(0, h * 0.7, d / 2 + 0.08);
         group.add(awning);
       }
-      windows(group, w, h, d, buildingId === 'office' || buildingId === 'shoppingMall' ? 2 : 1, Math.max(1, fw * 2));
+      const twoFloors = buildingId === 'office' || buildingId === 'shoppingMall' || buildingId === 'highriseOffice';
+      windows(group, w, h, d, twoFloors ? 2 : 1, Math.max(1, fw * 2));
       break;
     }
     case 'clinic':
-    case 'school': {
+    case 'school':
+    case 'smallLibrary':
+    case 'townLibrary':
+    case 'centralLibrary':
+    case 'secondarySchool':
+    case 'university':
+    case 'citizensAdvice':
+    case 'townHall':
+    case 'cityHall':
+    case 'theatre':
+    case 'operaHouse':
+    case 'hospital':
+    case 'tramStation':
+    case 'tubeStation': {
       const h = 0.95;
       const body = box(w, h, d, palette.wallCream);
       body.position.y = h / 2;
@@ -302,8 +332,9 @@ export function buildBuildingMesh(buildingId, seed, level, size) {
       break;
     }
     case 'park':
-    case 'fountain': {
-      if (buildingId === 'park') {
+    case 'fountain':
+    case 'largePark': {
+      if (buildingId === 'park' || buildingId === 'largePark') {
         const glb = assetLoader.get('park', seed);
         if (glb) {
           group.add(glb);
@@ -333,6 +364,16 @@ export function buildBuildingMesh(buildingId, seed, level, size) {
       leaf.position.y = 0.65;
       leaf.castShadow = true;
       group.add(leaf);
+      break;
+    }
+    case 'statue': {
+      // A small stone pedestal with a narrow standing figure on top.
+      const pedestal = box(w * 0.5, 0.25, d * 0.5, palette.wallGrey);
+      pedestal.position.y = 0.125;
+      group.add(pedestal);
+      const figure = box(w * 0.18, 0.5, d * 0.18, palette.roofSlate);
+      figure.position.y = 0.25 + 0.25;
+      group.add(figure);
       break;
     }
     default: {

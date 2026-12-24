@@ -5,6 +5,7 @@
  */
 
 import { useEffect } from 'react';
+import CMLOGO from '/codemonkey.png';
 
 const AUTO_ADVANCE_MS = 2200;
 
@@ -27,7 +28,8 @@ export default function SplashScreen({ onContinue }) {
       }}
     >
       <img src="/favicon.png" alt="" className="splash-screen__icon" />
-      <h1 className="splash-screen__title">A city simulation brought<br></br>to you by Simon Rundell</h1>
+      <img src={CMLOGO} alt="" className="splash-screen__codemonkey" />
+      <p className="splash-screen__text"><strong>CodeMonkey Design</strong><br></br>put together by clever apes</p>
       <p className="splash-screen__hint">Click to continue</p>
     </div>
   );

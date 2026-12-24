@@ -194,6 +194,12 @@ export class World {
       // (jobs/service/utility) pays a commercial rate on the same 50%-150%
       // dial. Decor and buildings with no income stay unrateable (null).
       rentLevel: def.category === 'housing' || def.income > 0 ? 1 : null,
+      // Business rates accrue in one lump every 28 days per building (see
+      // Game.runDay) rather than continuously — this is the amount waiting
+      // to be collected as a Silver coin, 0 until its due day comes round.
+      // null for housing (which has its own tenant-level rentOwed instead)
+      // and buildings with no income at all.
+      rateOwed: def.category !== 'housing' && def.income > 0 ? 0 : null,
     });
     return id;
   }
@@ -224,9 +230,15 @@ export class World {
     }
   }
 
+  /**
+   * Count of road tiles the player has actually placed — excludes the 4
+   * permanent border-stub tiles placeBorderStubs() lays down at world
+   * creation (marked `.border`), so the "Build a road" goal can't complete
+   * itself before the player has placed one themselves.
+   */
   roadTileCount() {
     let n = 0;
-    for (const t of this.tiles.values()) if (t.type === TILE_ROAD) n++;
+    for (const t of this.tiles.values()) if (t.type === TILE_ROAD && !t.border) n++;
     return n;
   }
 
@@ -253,6 +265,12 @@ export class World {
       const shouldBeRateable = def?.category === 'housing' || def?.income > 0;
       if (shouldBeRateable && b.rentLevel == null) b.rentLevel = 1;
       else if (!shouldBeRateable && b.rentLevel != null) b.rentLevel = null;
+      // Saves made before business rates became a collectible Silver coin
+      // won't have rateOwed at all. Backfill it the same way: 0 (nothing
+      // owed yet) for a commercial building, null for housing/no-income.
+      const ratesOwedByBuilding = def?.category !== 'housing' && def?.income > 0;
+      if (ratesOwedByBuilding && b.rateOwed == null) b.rateOwed = 0;
+      else if (!ratesOwedByBuilding && b.rateOwed != null) b.rateOwed = null;
     }
     w.nextBuildingId = data.nextBuildingId;
     w.unlockedPlots = new Set(data.unlockedPlots);

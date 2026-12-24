@@ -20,6 +20,7 @@
   --colour-coin-due: #e0a53c;
   --colour-coin-late: #8a8f99;
   --colour-coin-arrears: #c1453f;
+  --colour-coin-rate: #c9d6e3;
 
   /* Type */
   --font-body: 'Trebuchet MS', system-ui, sans-serif;
@@ -423,10 +424,26 @@ select {
   margin: var(--space-3) 0 var(--space-2);
 }
 
+.build-tray__row {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+
+.build-tray__scroll-btn {
+  flex-shrink: 0;
+  padding-left: var(--space-2);
+  padding-right: var(--space-2);
+  font-size: var(--text-lg);
+  line-height: 1;
+}
+
 .build-tray__cards {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
   gap: var(--space-2);
+  scroll-behavior: smooth;
 }
 
 .building-card {
@@ -434,6 +451,7 @@ select {
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-1);
+  flex-shrink: 0;
   min-width: 120px;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
@@ -443,11 +461,6 @@ select {
   cursor: pointer;
   text-align: left;
   box-shadow: var(--shadow-sm);
-}
-
-.building-card:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .building-card[aria-pressed='true'] {
@@ -472,11 +485,6 @@ select {
 .building-card__meta {
   font-size: var(--text-sm);
   color: var(--colour-text-muted);
-}
-
-.building-card__lock {
-  font-size: var(--text-sm);
-  color: var(--colour-warning);
 }
 
 /* ---- Goal card ------------------------------------------------------ */
@@ -559,6 +567,11 @@ select {
 .coin-bubble--arrears {
   background: var(--colour-coin-arrears);
   color: #fff;
+}
+
+.coin-bubble--rate {
+  background: var(--colour-coin-rate);
+  color: #1a1a1a;
 }
 
 .coin-bubble__tag {
@@ -1243,10 +1256,23 @@ select {
   animation: splash-pulse 2.2s ease-in-out infinite;
 }
 
+.splash-screen__codemonkey{
+  display: block;
+  width: 100px;
+  height: 100px;
+}
+
 .splash-screen__title {
   margin: 0;
   font-family: var(--font-display);
   font-size: var(--text-xl);
+}
+
+.splash-screen__text {
+  margin: 0;
+  color: var(--colour-text-muted);
+  font-size: var(--text-base);
+
 }
 
 .splash-screen__hint {

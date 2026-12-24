@@ -1,6 +1,6 @@
 # Tiny City — Progress
 
-Status as of 2026-12-24. Written for whoever (human or Claude) picks this
+Status as of 2026-12-26. Written for whoever (human or Claude) picks this
 project back up next.
 
 ## What's built
@@ -473,3 +473,71 @@ feature requests once the economy's actual tenant churn became visible:
   yet attached to any button — there's no existing generic "UI click" hook
   in the app, so this needs a deliberate decision on scope (every button
   everywhere, or just a few) rather than a quick wire-in.
+
+## Cash milestones, 30 new buildings, business rates overhaul (2026-12-25/26)
+
+- **Cash milestone bonuses**: a toast + fanfare the first time cash (net of
+  any outstanding loan) crosses £25k/50k/75k/100k/250k/500k/£1M, each firing
+  only once per city (`Game.checkCashMilestones`, `cashMilestonesReached`
+  serialized and backfilled for older saves without spamming toasts on load).
+- **30 new placeholder buildings** across all tiers (libraries, schools,
+  civic buildings, cafes/restaurants/pubs/hotels, a few new dwellings, large
+  factory, highrise office, distribution centre, statue, large park,
+  hospital) — all using procedural placeholder geometry pending GLB credits.
+  New **`obsolescent`** flag: once the city is 2 tiers past a flagged
+  building's own tier, it drops out of the BuildTray entirely (opt-in, not
+  retrofitted onto Supermarket/Mall, which are meant to coexist forever).
+  `BuildTray` itself was reworked: locked-but-not-yet-unlocked buildings are
+  now hidden outright rather than shown disabled, and each category is a
+  horizontally-scrollable row with `‹`/`›` arrow buttons.
+- **Business rates overhaul**: continuous daily auto-pay on commercial
+  buildings replaced with a periodic **Silver coin** — once every 28 days,
+  on a per-building due day derived from its id (so the whole city's
+  buildings are spread across the week rather than all due at once), worth
+  4x the weekly rate as a lump sum. `collectCoin`/`collectAll` branch by the
+  bubble's `type: 'rent'|'rate'`; Collect All takes a 5% fee on rent and a
+  separate 7.5% fee on rates in the same sweep.
+
+## Tier-progress advice, 4x map, Tube/Tram transit, dwelling relocation (2026-12-26)
+
+Four requests from live playtesting, plus two bugs the first pass of this
+work exposed:
+
+- **Tier-progress advice**: `Game.tierProgress()` reads a new parallel
+  `progressChecks` array on each tier in `tiers.js` (the same source of
+  truth each tier's `requirement` closure is built from) and turns whatever
+  is still missing into a plain sentence, e.g. "To reach Town tier: 12 more
+  average happiness, and build a School." Shown as a new slide in
+  `AdvicePanel`, dropped from the rotation once already at City tier.
+  README gained a "City tiers" table documenting every threshold.
+- **Starting map is now 48×48** (4x the area of the old 24×24) —
+  `.config.json`/`vite.config.js` default plus `Renderer.js`'s shadow-camera
+  frustum widened to match. Confirmed `gridMax`/`unlockedPlots` are inert,
+  never-implemented scaffolding, so this is a flat bigger start, not a new
+  land-purchase feature.
+- **Tube Station** (City tier, city-wide effect) and **Tram Station** (Town
+  tier, `radius: 6`) reduce road traffic by generating fewer car trips in
+  the first place — `Traffic.js`'s `sampleTrips()` applies a capped,
+  diminishing city-wide multiplier for Tube Stations and a per-trip discount
+  for Tram Stations, with no change to `Pathfinding.js`/`RoadGraph` capacity
+  at all. `tileDistance` was promoted from a private helper in `Economy.js`
+  to an exported one so `Traffic.js` could reuse it.
+- **Demolishing a dwelling now relocates happy tenants** instead of
+  evicting everyone outright: tenants over 60% happiness look for another
+  vacant, connected home in town (`Tenants.relocateTenant`, built on a
+  `pickVacantHome` helper shared with the existing move-in path) and keep
+  their id/rent state/happiness; only tenants who are unhappy or have
+  nowhere to go count as having "left town" for migration tracking.
+- **Bug found via the new advice panel**: School was `tier: 3` but Town
+  tier's requirement needed a School already built — buildable only after
+  you'd already reached the tier it was meant to unlock. Fixed to `tier: 2`
+  (same one-tier-ahead pattern as Corner Shop → Village).
+- **Bug found via playtesting**: the Tram discount only checked a trip's
+  *home* end, so a station placed near a job cluster or the town centre
+  (a very natural placement) did nothing. Fixed to check both ends of a
+  commute. Also strengthened the discount itself (`TRAM_TRIP_FACTOR`
+  0.6 → 0.35, a 65% cut instead of 40%) per direct feedback that the effect
+  felt too mild even once the home/job bug was fixed. Delivery and
+  trade-route van trips are deliberately still unaffected by either
+  building — trams and tubes carry passengers, not freight.
+- Test suite grew to 152 (Vitest), including a new `tests/traffic.test.js`.

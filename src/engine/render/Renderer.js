@@ -42,7 +42,7 @@ export class Renderer {
     this.natureMeshes = new Map(); // tileKey -> Group
     this.roadGroup = null;
     this.lastRoadsVersion = -1;
-    this.worldSize = 24;
+    this.worldSize = 48; // corrected to the real value on the first syncWorld anyway
 
     this.setupLights();
     this.setupGround();
@@ -74,6 +74,11 @@ export class Renderer {
 
   /** Rebuilds already-placed meshes that should now use a freshly-loaded GLB. @param {string} name e.g. 'tree', 'house', 'house-beige', 'car-blue' */
   onAssetReady(name) {
+    // React StrictMode mounts this effect twice in dev, so a discarded
+    // Renderer from the throwaway first pass can still be sitting around
+    // when its asset-load callbacks eventually fire, minutes into a real
+    // session — this is a stale instance, not the live one, so it must no-op.
+    if (this.disposed) return;
     const base = name.split('-')[0]; // colour variants (house-beige, car-blue, ...) rebuild the same things as their base asset
     if (base === 'tree' || base === 'rock') {
       for (const [key, mesh] of this.natureMeshes) {
@@ -110,11 +115,13 @@ export class Renderer {
     this.sun.position.set(10, 18, 8);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
-    this.sun.shadow.camera.left = -20;
-    this.sun.shadow.camera.right = 20;
-    this.sun.shadow.camera.top = 20;
-    this.sun.shadow.camera.bottom = -20;
-    this.sun.shadow.camera.far = 60;
+    // Sized for the 48x48 starting grid (see .config.json's gridStart) —
+    // widen this again if the grid ever grows further.
+    this.sun.shadow.camera.left = -40;
+    this.sun.shadow.camera.right = 40;
+    this.sun.shadow.camera.top = 40;
+    this.sun.shadow.camera.bottom = -40;
+    this.sun.shadow.camera.far = 100;
     this.scene.add(this.sun);
     this.scene.add(this.sun.target);
   }
@@ -334,6 +341,7 @@ export class Renderer {
   }
 
   dispose() {
+    this.disposed = true;
     this.webgl.dispose();
     if (this.webgl.domElement.parentNode) {
       this.webgl.domElement.parentNode.removeChild(this.webgl.domElement);

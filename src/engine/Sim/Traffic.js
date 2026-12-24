@@ -7,6 +7,7 @@
 
 import { RoadGraph, nearestRoadToBuilding } from './Pathfinding.js';
 import { buildingsById } from '../../data/buildings.js';
+import { tileDistance } from './Economy.js';
 
 let nextVehicleId = 1;
 
@@ -20,6 +21,11 @@ const TRIPS_PER_TENANT_SHOPPING_DAY = 1;
 const DELIVERIES_PER_PRODUCER_DAY = 10;
 /** Trade-route runs per connected, trade-dependent producer per game day. */
 const TRADE_TRIPS_PER_PRODUCER_DAY = 6;
+/** Per-trip reduction when either end is within a Tram Station's radius (0.35 = 65% fewer trips). */
+const TRAM_TRIP_FACTOR = 0.35;
+/** Per-Tube-Station city-wide trip reduction, diminishing and capped so transit is never free of cars. */
+const TUBE_TRIP_FACTOR_PER_STATION = 0.15;
+const TUBE_TRIP_FACTOR_CAP = 0.4;
 
 export class TrafficSystem {
   /** @param {import('../World.js').World} world */
@@ -82,8 +88,33 @@ export class TrafficSystem {
       return !!roadKey && borderReachable.has(roadKey);
     });
 
-    this.owed.commuter += workers.length * TRIPS_PER_WORKER_DAY * share;
-    this.owed.shopper += shops.length ? tenants.length * TRIPS_PER_TENANT_SHOPPING_DAY * share : 0;
+    // Transit buildings reduce car trips, not road capacity: Tube Stations cut
+    // the whole city's commuter/shopper traffic a little; Tram Stations cut it
+    // a lot but only for tenants whose home is within range.
+    const transitBuildings = buildings.filter((b) => buildingsById[b.buildingId].transit);
+    const tubeCount = transitBuildings.filter((b) => !buildingsById[b.buildingId].radius).length;
+    const tramStations = transitBuildings.filter((b) => buildingsById[b.buildingId].radius > 0);
+    const tubeFactor = 1 - Math.min(TUBE_TRIP_FACTOR_CAP, tubeCount * TUBE_TRIP_FACTOR_PER_STATION);
+    const nearTram = (building) => building && tramStations.some(
+      (t) => tileDistance(building, t) <= buildingsById[t.buildingId].radius,
+    );
+    // A trip is tram-able if a station covers either end — a tram by the
+    // office park takes cars off the road just as well as one by the estate.
+    const tripFactor = (...buildingIds) => {
+      const covered = buildingIds.some((id) => nearTram(this.world.buildings.get(id)));
+      return (covered ? TRAM_TRIP_FACTOR : 1) * tubeFactor;
+    };
+
+    let commuterOwed = 0;
+    for (const w of workers) commuterOwed += TRIPS_PER_WORKER_DAY * share * tripFactor(w.homeId, w.jobId);
+    this.owed.commuter += commuterOwed;
+
+    let shopperOwed = 0;
+    if (shops.length) {
+      for (const t of tenants) shopperOwed += TRIPS_PER_TENANT_SHOPPING_DAY * share * tripFactor(t.homeId);
+    }
+    this.owed.shopper += shopperOwed;
+
     this.owed.delivery += producers.length && shops.length ? producers.length * DELIVERIES_PER_PRODUCER_DAY * share : 0;
     this.owed.trade += tradeProducers.length * TRADE_TRIPS_PER_PRODUCER_DAY * share;
 

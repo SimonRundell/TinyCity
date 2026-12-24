@@ -45,6 +45,10 @@ export class VehicleRenderer {
     // paint job, so instance tinting is skipped for them (see update()) —
     // multiplying a tint over a dark, detailed texture just muddies it.
     this.glbShapedKinds = new Set();
+    // kind -> the car variant currently applied, so upgradeCar() can skip
+    // re-upgrading a kind that's already on the right variant (see there).
+    this.appliedVariant = {};
+    this.truckUpgraded = false;
 
     const geometries = { car: buildCarGeometry(), van: buildVanGeometry() };
     for (const kind of ['commuter', 'shopper', 'delivery', 'collector', 'trade']) {
@@ -106,7 +110,16 @@ export class VehicleRenderer {
   upgradeCar() {
     const variantByKind = { commuter: 'car', shopper: 'car-blue' };
     for (const kind of ['commuter', 'shopper']) {
-      const baked = buildCarGLB(variantByKind[kind]);
+      const variant = variantByKind[kind];
+      // Three separate colour variant files each finish loading
+      // independently and each re-call upgradeCar() for *every* kind, not
+      // just the one whose file just arrived — skip a kind that's already
+      // on this exact variant so a mesh already in use is never
+      // needlessly disposed-and-rebuilt (each rebuild clones a fresh
+      // material, so this was previously just wasteful; this guard closes
+      // it off entirely rather than relying on that alone).
+      if (this.appliedVariant[kind] === variant) continue;
+      const baked = buildCarGLB(variant);
       if (!baked) continue; // this variant hasn't loaded yet; upgradeCar() runs again when it does
       const old = this.meshesByKind[kind];
       this.group.remove(old);
@@ -116,11 +129,13 @@ export class VehicleRenderer {
       this.group.add(mesh);
       this.meshesByKind[kind] = mesh;
       this.glbShapedKinds.add(kind);
+      this.appliedVariant[kind] = variant;
     }
   }
 
   /** Swaps the delivery/collector/trade ("van" shape) meshes over to the hi3d truck GLB once it has loaded. */
   upgradeTruck() {
+    if (this.truckUpgraded) return; // only one truck variant exists; nothing to re-upgrade to
     const baked = buildTruckGLB();
     if (!baked) return;
     for (const kind of ['delivery', 'collector', 'trade']) {
@@ -133,6 +148,7 @@ export class VehicleRenderer {
       this.meshesByKind[kind] = mesh;
       this.glbShapedKinds.add(kind);
     }
+    this.truckUpgraded = true;
   }
 
   /** @param {Map<string,object>} vehicles from TrafficSystem @param {boolean} [isNight] */

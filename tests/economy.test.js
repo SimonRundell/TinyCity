@@ -206,6 +206,36 @@ describe('recomputeHappiness', () => {
     recomputeHappiness(world, tenants, noJamTraffic);
     expect(tenant.happiness).toBeLessThanOrEqual(100);
   });
+
+  it('gives the clinic/school-style bonus for any Service building nearby, not just Clinic and School', () => {
+    const { world, tenants, tenant } = citySetup();
+    world.placeBuilding(6, 1, 'theatre'); // 1 tile from the cottage at (6,0), well within its radius
+    recomputeHappiness(world, tenants, noJamTraffic);
+    expect(tenant.happiness).toBe(50 + 5);
+    expect(tenant.moodReasons).toContain('+5 clinic/school nearby');
+  });
+
+  it('gives the park-style bonus for any Decor building nearby, not just Park/Fountain/Tree', () => {
+    const { world, tenants, tenant } = citySetup();
+    world.placeBuilding(6, 1, 'statue'); // 1 tile from the cottage at (6,0), within the flat 4-tile decor radius
+    recomputeHappiness(world, tenants, noJamTraffic);
+    expect(tenant.happiness).toBe(50 + 6);
+    expect(tenant.moodReasons).toContain('+6 park nearby');
+  });
+
+  it('excludes an industrial Jobs building from the nearby-shop happiness bonus, same as Factory', () => {
+    const { world, tenants, tenant } = citySetup();
+    world.placeBuilding(6, 1, 'largeFactory');
+    recomputeHappiness(world, tenants, noJamTraffic);
+    expect(tenant.moodReasons).not.toContain('+8 shop nearby');
+  });
+
+  it('still gives the nearby-shop bonus for a non-industrial Jobs building', () => {
+    const { world, tenants, tenant } = citySetup();
+    world.placeBuilding(6, 1, 'cafe');
+    recomputeHappiness(world, tenants, noJamTraffic);
+    expect(tenant.moodReasons).toContain('+8 shop nearby');
+  });
 });
 
 describe('rent cycle', () => {

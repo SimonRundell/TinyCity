@@ -77,6 +77,7 @@ export default function AccountsDialog({ snapshot, onClose, onTakeLoan, onRepayL
     troubledTenants,
     allTenants,
     migrationThisWeek,
+    weeklyRateRunRate,
   } = snapshot;
 
   const incomeVsOutgoings = history.map((w) => ({ week: w.week, a: w.income + w.commerce, b: w.upkeep + (w.loanRepayment || 0) }));
@@ -127,7 +128,13 @@ export default function AccountsDialog({ snapshot, onClose, onTakeLoan, onRepayL
               {migrationThisWeek.net > 0 ? '+' : ''}
               {migrationThisWeek.net} ({migrationThisWeek.moveIns} in, {migrationThisWeek.moveOuts} out)
             </dd>
+            <dt>Business rate run-rate</dt>
+            <dd>£{weeklyRateRunRate.toLocaleString()}/week</dd>
           </dl>
+          <p className="leaderboard__hint">
+            Business rates no longer trickle in automatically — each commercial building pays out as a Silver coin every 28 days (4 weeks'
+            worth at once). The run-rate above is just what's currently committed, for reference.
+          </p>
         </section>
 
         <section className="accounts__section">

@@ -245,11 +245,13 @@ const ALL_TIPS = [
   ...EXTRA_TIPS
 ];
 
-// Cycles tip -> stats -> advice -> tip -> ... forever; every third tick
-// advances to the next tip, looping back to the start once they've all
-// been shown so the joke tips keep coming back around rather than
-// vanishing after one viewing.
-const SLIDE_TYPES = ['tip', 'stats', 'advice'];
+// Cycles tip -> stats -> advice -> tierProgress -> tip -> ... forever; every
+// Nth tick advances to the next tip, looping back to the start once they've
+// all been shown so the joke tips keep coming back around rather than
+// vanishing after one viewing. tierProgress drops out of the rotation once
+// there's no next tier left to report on (see AdvicePanel's slideTypes).
+const SLIDE_TYPES_WITH_TIER_PROGRESS = ['tip', 'stats', 'advice', 'tierProgress'];
+const SLIDE_TYPES_AT_MAX_TIER = ['tip', 'stats', 'advice'];
 
 /**
  * @param {Object} props
@@ -266,8 +268,10 @@ export default function AdvicePanel({ game, population, cash, avgHappiness }) {
     return () => clearInterval(id);
   }, []);
 
-  const type = SLIDE_TYPES[tick % SLIDE_TYPES.length];
-  const tip = ALL_TIPS[Math.floor(tick / SLIDE_TYPES.length) % ALL_TIPS.length];
+  const tierProgressText = game.tierProgress();
+  const slideTypes = tierProgressText ? SLIDE_TYPES_WITH_TIER_PROGRESS : SLIDE_TYPES_AT_MAX_TIER;
+  const type = slideTypes[tick % slideTypes.length];
+  const tip = ALL_TIPS[Math.floor(tick / slideTypes.length) % ALL_TIPS.length];
 
   return (
     <div className="advice-panel" aria-live="polite">
@@ -293,6 +297,12 @@ export default function AdvicePanel({ game, population, cash, avgHappiness }) {
           <>
             <span className="advice-panel__label">Advice</span>
             <p>{game.biggestProblem()}</p>
+          </>
+        )}
+        {type === 'tierProgress' && (
+          <>
+            <span className="advice-panel__label">Next tier</span>
+            <p>{tierProgressText}</p>
           </>
         )}
       </div>

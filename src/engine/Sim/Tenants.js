@@ -116,13 +116,18 @@ export class TenantSystem {
   }
 
   /**
-   * Attempts to move a new tenant into any connected home with a free slot.
+   * Picks a connected, powered and watered home with a free slot, weighted
+   * towards cheaper rent (a home at half standard rent is far more
+   * attractive than one at 1.5x, modelling demand sensitivity to price).
+   * Shared by tryMoveIn (new tenant) and relocateTenant (existing tenant).
    * @param {import('../World.js').World} world
-   * @returns {string|null} new tenant id, or null if no room.
+   * @param {string} [excludeBuildingId] a building to never offer (e.g. the one being demolished)
+   * @returns {object|null} the chosen home building, or null if none is free.
    */
-  tryMoveIn(world) {
+  pickVacantHome(world, excludeBuildingId) {
     const candidates = [];
     for (const b of world.buildings.values()) {
+      if (b.id === excludeBuildingId) continue;
       const def = buildingsById[b.buildingId];
       if (def.category !== 'housing') continue;
       if (!b.connected || !b.powered || !b.watered) continue;
@@ -130,8 +135,6 @@ export class TenantSystem {
       candidates.push(b);
     }
     if (candidates.length === 0) return null;
-    // Weight towards cheaper rent: a home at half standard rent is far more
-    // attractive than one at 1.5x, modelling demand sensitivity to price.
     const weights = candidates.map((b) => 1 / (b.rentLevel ?? 1) ** 2);
     const totalWeight = weights.reduce((s, w) => s + w, 0);
     let roll = Math.random() * totalWeight;
@@ -143,9 +146,37 @@ export class TenantSystem {
         break;
       }
     }
+    return home;
+  }
+
+  /**
+   * Attempts to move a new tenant into any connected home with a free slot.
+   * @param {import('../World.js').World} world
+   * @returns {string|null} new tenant id, or null if no room.
+   */
+  tryMoveIn(world) {
+    const home = this.pickVacantHome(world);
+    if (!home) return null;
     const tenant = this.createTenant(home.id);
     home.tenantIds.push(tenant.id);
     return tenant.id;
+  }
+
+  /**
+   * Moves an existing tenant into a different vacant home, keeping their id,
+   * rent/arrears state and happiness untouched — used when their home is
+   * demolished out from under them but they're happy enough to stay in town.
+   * @param {import('../World.js').World} world
+   * @param {object} tenant
+   * @param {string} [excludeBuildingId] the building being demolished, never offered back
+   * @returns {boolean} true if a new home was found and assigned.
+   */
+  relocateTenant(world, tenant, excludeBuildingId) {
+    const home = this.pickVacantHome(world, excludeBuildingId);
+    if (!home) return false;
+    tenant.homeId = home.id;
+    home.tenantIds.push(tenant.id);
+    return true;
   }
 
   /**

@@ -1,11 +1,16 @@
 /**
  * BuildTray.jsx — the category tray of building cards shown when the
- * Build tool is active. Shows icon-free cards with name, cost and a lock
- * badge when a building is not yet unlocked for the current tier.
+ * Build tool is active. Icon-free cards (name, cost, a short utility note).
+ * A building not yet unlocked for the current tier, or one that's aged out
+ * of a narrative upgrade chain (see `obsolescent` in data/buildings.js),
+ * simply isn't shown — there's nothing to show it as locked for. Each
+ * category's cards sit in one horizontally-scrollable row with arrow
+ * buttons, since a late-game city can have a couple of dozen Jobs options
+ * unlocked at once.
  */
 
+import { useRef } from 'react';
 import { buildings, buildingsById, CATEGORY } from '../data/buildings.js';
-import { tiers } from '../data/tiers.js';
 
 const CATEGORY_LABEL = {
   [CATEGORY.HOUSING]: 'Housing',
@@ -14,6 +19,8 @@ const CATEGORY_LABEL = {
   [CATEGORY.UTILITY]: 'Utility',
   [CATEGORY.DECOR]: 'Decor',
 };
+
+const SCROLL_STEP = 260;
 
 /** Short utility note for a building card: what it supplies, or what it needs. */
 function utilityNote(b) {
@@ -24,8 +31,43 @@ function utilityNote(b) {
   return needs.length ? `Uses ${needs.join(', ')}` : '';
 }
 
-function tierNameFor(tierId) {
-  return tiers.find((t) => t.id === tierId)?.name || `Tier ${tierId}`;
+/** One category's row of building cards, with left/right scroll arrows for when it overflows. */
+function CategoryRow({ cat, items, cash, selectedBuildingId, onSelect }) {
+  const scrollerRef = useRef(null);
+  const scrollBy = (dx) => scrollerRef.current?.scrollBy({ left: dx, behavior: 'smooth' });
+
+  return (
+    <div className="build-tray__category">
+      <h3 className="build-tray__category-title">{CATEGORY_LABEL[cat]}</h3>
+      <div className="build-tray__row">
+        <button type="button" className="btn btn--chip build-tray__scroll-btn" onClick={() => scrollBy(-SCROLL_STEP)} aria-label={`Scroll ${CATEGORY_LABEL[cat]} left`}>
+          &lsaquo;
+        </button>
+        <div className="build-tray__cards" ref={scrollerRef}>
+          {items.map((b) => {
+            const affordable = cash >= b.cost;
+            return (
+              <button
+                key={b.id}
+                type="button"
+                className="building-card"
+                aria-pressed={selectedBuildingId === b.id}
+                onClick={() => onSelect(b.id)}
+                title={b.description}
+              >
+                <span className="building-card__name">{b.name}</span>
+                <span className={`building-card__cost ${!affordable ? 'building-card__cost--short' : ''}`}>£{b.cost.toLocaleString()}</span>
+                {utilityNote(b) && <span className="building-card__meta">{utilityNote(b)}</span>}
+              </button>
+            );
+          })}
+        </div>
+        <button type="button" className="btn btn--chip build-tray__scroll-btn" onClick={() => scrollBy(SCROLL_STEP)} aria-label={`Scroll ${CATEGORY_LABEL[cat]} right`}>
+          &rsaquo;
+        </button>
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -43,10 +85,12 @@ function tierNameFor(tierId) {
  * @param {()=>void} props.onToggleCollapsed
  */
 export default function BuildTray({ tier, selectedBuildingId, onSelect, cash, collapsed, onToggleCollapsed }) {
-  const byCategory = Object.values(CATEGORY).map((cat) => ({
-    cat,
-    items: buildings.filter((b) => b.category === cat),
-  }));
+  const byCategory = Object.values(CATEGORY)
+    .map((cat) => ({
+      cat,
+      items: buildings.filter((b) => b.category === cat && b.tier <= tier && !(b.obsolescent && tier >= b.tier + 2)),
+    }))
+    .filter(({ items }) => items.length > 0);
   const selectedDef = selectedBuildingId ? buildingsById[selectedBuildingId] : null;
 
   return (
@@ -69,34 +113,7 @@ export default function BuildTray({ tier, selectedBuildingId, onSelect, cash, co
       {!collapsed && (
         <div className="build-tray__body">
           {byCategory.map(({ cat, items }) => (
-            <div className="build-tray__category" key={cat}>
-              <h3 className="build-tray__category-title">{CATEGORY_LABEL[cat]}</h3>
-              <div className="build-tray__cards">
-                {items.map((b) => {
-                  const locked = b.tier > tier;
-                  const affordable = cash >= b.cost;
-                  return (
-                    <button
-                      key={b.id}
-                      type="button"
-                      className="building-card"
-                      disabled={locked}
-                      aria-pressed={selectedBuildingId === b.id}
-                      aria-disabled={locked}
-                      onClick={() => !locked && onSelect(b.id)}
-                      title={locked ? `Unlocks at ${tierNameFor(b.tier)}` : b.description}
-                    >
-                      <span className="building-card__name">{b.name}</span>
-                      <span className={`building-card__cost ${!affordable && !locked ? 'building-card__cost--short' : ''}`}>
-                        £{b.cost.toLocaleString()}
-                      </span>
-                      {utilityNote(b) && <span className="building-card__meta">{utilityNote(b)}</span>}
-                      {locked && <span className="building-card__lock">Locked: {tierNameFor(b.tier)}</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <CategoryRow key={cat} cat={cat} items={items} cash={cash} selectedBuildingId={selectedBuildingId} onSelect={onSelect} />
           ))}
         </div>
       )}
