@@ -318,6 +318,55 @@ A short round of playtest-reported bugs plus two new overlays:
   silently dropped on every reload). Confirmed fixed by the author: saved,
   logged out, reloaded — no road goal reappeared.
 
+## Sample-based sound effects (2026-12-24)
+
+Every one-shot sound effect was previously synthesised at runtime with the
+Web Audio API (`Sound.js`'s old `tone()` helper) — no audio files at all.
+The author recorded/sourced 16 real samples into a new `/public/SFX`
+folder, one per named event, and asked for them to be wired in.
+
+- **`Sound.js` rewritten** to preload every file in `/public/SFX` into an
+  `AudioBuffer` on first user gesture (`_preloadSfx`, fire-and-forget —
+  missing/corrupt samples just leave that event silent) and play them
+  through `AudioBufferSourceNode`s on the existing `effects` gain bus, so
+  the Settings volume sliders still work unchanged and overlapping plays
+  (e.g. a coin combo) don't cut each other off the way a single shared
+  `<audio>` element would. The old `tone()` synthesiser is gone — nothing
+  else referenced it.
+- **8 effects carried over 1:1** from their synthesised equivalents:
+  `place`, `bulldoze`, `roadSnap`, `coin`, `error`, `fanfare` (tier-up),
+  `loanPaidOff`, plus `click` (defined but not yet attached to any button —
+  there's no existing generic "UI click" hook to attach it to without a
+  much bigger sweep through every button in the app).
+- **8 new cues wired to events that had no sound before**, each picked to
+  avoid double-firing with an existing direct call:
+  - `fanfare` now *also* plays on every individual "Goal complete" toast,
+    not just tier-ups (closing the gap from earlier the same session).
+  - `eviction`, `tenantMoveIn`, `overdrawnWarning` — detected by matching
+    new toast text in the `game.subscribe()` callback in `App.jsx`
+    (`seenToastIds` diffing), since these happen inside a day tick rather
+    than from a direct UI click.
+  - `jamResolved` — watched via a ref comparison on `game.jamsResolved`,
+    same pattern as the existing tier/loan watchers.
+  - `toast` — a quiet generic ping, deliberately used for only a narrow
+    allowlist of informational toasts (trade route connected/disconnected,
+    council grant received) rather than as a catch-all, so it can't double
+    up with `error()` already firing for failed placements.
+  - `weeklyReport` — fires the moment the weekly report becomes available,
+    watched independently of the generic dialog-open effect below.
+  - `dialogOpen`/`dialogClose` — one shared open/close sting driven by a
+    single `anyDialogOpen` flag covering every dialog (Settings, Help,
+    Rent Manager, Accounts, Leaderboard, My Cities, Auth, Inspect panel,
+    Confirm), so it fires exactly once per open or close no matter which
+    dialog or how it was triggered (button vs Escape key).
+- **Coin combo pitch escalation brought back**: the synthesiser version
+  raised pitch with combo streak; re-added for the sample via
+  `AudioBufferSourceNode.playbackRate` (`1 + min(combo, 8) * 0.06`), same
+  combo cap as before.
+- Full Vitest suite (102 tests) still green — nothing in `Sound.js` is
+  under test, but this confirmed the `Game.js`/`Goals.js` changes from
+  earlier the same session hadn't regressed.
+
 ## Where to pick up next
 
 - The backend has been functionally tested against disposable databases
@@ -334,3 +383,7 @@ A short round of playtest-reported bugs plus two new overlays:
   procedural model (awning + windows) rather than bespoke geometry — fine
   for now, but a candidate for a visual pass if the author wants them more
   distinct.
+- `click.mp3` exists in `/public/SFX` and is wired up in `Sound.js` but not
+  yet attached to any button — there's no existing generic "UI click" hook
+  in the app, so this needs a deliberate decision on scope (every button
+  everywhere, or just a few) rather than a quick wire-in.

@@ -250,6 +250,29 @@ export default function App() {
   const [debugStats, setDebugStats] = useState({ fps: 0, vehicleCount: 0 });
   const [canUndo, setCanUndo] = useState(false);
 
+  // A generic open/close sting for any dialog/panel, driven off whether any
+  // of them is currently showing — fires exactly once per open or close no
+  // matter which dialog, or how it was opened/closed (button, Escape key,
+  // closing one and opening another). The weekly report gets its own,
+  // more specific cue instead of the generic "open" one.
+  const anyDialogOpen =
+    showSettings || showHelp || showRentManager || showAccounts || showLeaderboard || showMyCities || showAuth || !!inspectBuildingId || !!confirmDialog;
+  const prevDialogOpenRef = useRef(false);
+  useEffect(() => {
+    if (anyDialogOpen !== prevDialogOpenRef.current) {
+      prevDialogOpenRef.current = anyDialogOpen;
+      if (anyDialogOpen) sound.dialogOpen();
+      else sound.dialogClose();
+    }
+  }, [anyDialogOpen]);
+
+  const prevWeeklyReportRef = useRef(false);
+  useEffect(() => {
+    const isPending = !!snap.pendingWeeklyReport;
+    if (isPending && !prevWeeklyReportRef.current) sound.weeklyReport();
+    prevWeeklyReportRef.current = isPending;
+  }, [snap.pendingWeeklyReport]);
+
   const setLastAction = useCallback((action) => {
     lastActionRef.current = action;
     setCanUndo(!!action);
@@ -382,6 +405,10 @@ export default function App() {
 
     const prevTierRef = { current: game.tier };
     const prevLoanRef = { current: game.loan };
+    const prevJamsResolvedRef = { current: game.jamsResolved };
+    // Every toast id already reacted to — pruned back down to just what's
+    // still live each pass, so this can't grow for the life of the session.
+    let seenToastIds = new Set(game.toasts.map((t) => t.id));
     const unsubscribe = game.subscribe(() => {
       if (game.tier !== prevTierRef.current) {
         prevTierRef.current = game.tier;
@@ -392,6 +419,24 @@ export default function App() {
         setLoanPaidOffPrincipal(prevLoanRef.current.principal);
       }
       prevLoanRef.current = game.loan;
+
+      if (game.jamsResolved !== prevJamsResolvedRef.current) {
+        prevJamsResolvedRef.current = game.jamsResolved;
+        sound.jamResolved();
+      }
+
+      // Cues driven by toast text, for events with no other hook to watch
+      // (they happen inside a day tick, not from a direct UI action) —
+      // tier-up and loan payoff are already covered above, so skipped here.
+      for (const t of game.toasts) {
+        if (seenToastIds.has(t.id)) continue;
+        if (/^Goal complete:/.test(t.text)) sound.fanfare();
+        else if (/^Evicted \d+ tenant|was evicted\.$/.test(t.text)) sound.eviction();
+        else if (/ moved into /.test(t.text)) sound.tenantMoveIn();
+        else if (/^Overdrawn:/.test(t.text)) sound.overdrawnWarning();
+        else if (/is now connected to a trade route|lost its trade route connection|^Council grant received/.test(t.text)) sound.toast();
+      }
+      seenToastIds = new Set(game.toasts.map((t) => t.id));
     });
 
     return () => {

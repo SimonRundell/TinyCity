@@ -1,8 +1,31 @@
 /**
- * Sound.js — every sound effect is synthesised at runtime with the Web
- * Audio API. No audio files. Audio only starts after the first user
- * gesture to satisfy browser autoplay rules.
+ * Sound.js — one-shot sound effects play pre-recorded samples from
+ * /public/SFX (loaded once per session into AudioBuffers and triggered
+ * through the Web Audio API, so overlapping plays — e.g. a coin combo —
+ * don't cut each other off). Background music is a separate looping
+ * <audio> element (see setMusicTrack). Audio only starts after the first
+ * user gesture to satisfy browser autoplay rules.
  */
+
+/** Every one-shot sample, keyed by the method name that plays it. */
+const SFX_FILES = {
+  click: '/SFX/click.mp3',
+  place: '/SFX/place.mp3',
+  roadSnap: '/SFX/roadSnap.mp3',
+  bulldoze: '/SFX/bulldoze.mp3',
+  coin: '/SFX/coin.mp3',
+  error: '/SFX/error.mp3',
+  fanfare: '/SFX/fanfare.mp3',
+  loanPaidOff: '/SFX/loanPaidOff.mp3',
+  eviction: '/SFX/eviction.mp3',
+  jamResolved: '/SFX/jamResolved.mp3',
+  toast: '/SFX/toast.mp3',
+  tenantMoveIn: '/SFX/tenantMoveIn.mp3',
+  weeklyReport: '/SFX/weeklyReport.mp3',
+  overdrawnWarning: '/SFX/overdrawnWarning.mp3',
+  dialogOpen: '/SFX/dialogOpen.mp3',
+  dialogClose: '/SFX/dialogClose.mp3',
+};
 
 export class SoundSystem {
   constructor() {
@@ -17,6 +40,8 @@ export class SoundSystem {
     this.musicVolume = 0.5;
     this.started = false;
     this.muted = false;
+    /** @type {Map<string, AudioBuffer>} */
+    this.sfxBuffers = new Map();
   }
 
   /** Call on the first user gesture (click/keydown). Safe to call repeatedly. */
@@ -43,6 +68,39 @@ export class SoundSystem {
     this.musicSource = this.ctx.createMediaElementSource(this.musicEl);
     this.musicSource.connect(this.music);
     if (this.musicUrl) this._playMusic();
+
+    this._preloadSfx();
+  }
+
+  /** Fetches and decodes every sample in SFX_FILES; failures just leave that event silent. */
+  async _preloadSfx() {
+    await Promise.all(
+      Object.entries(SFX_FILES).map(async ([name, url]) => {
+        try {
+          const res = await fetch(url);
+          const arrayBuffer = await res.arrayBuffer();
+          const buffer = await this.ctx.decodeAudioData(arrayBuffer);
+          this.sfxBuffers.set(name, buffer);
+        } catch (e) {
+          // Missing/corrupt sample: that event just stays silent rather than breaking anything.
+        }
+      }),
+    );
+  }
+
+  /** Plays a decoded sample through the effects bus. No-op if it hasn't finished loading yet. */
+  _playSample(name, { gain = 1, playbackRate = 1 } = {}) {
+    if (!this.ctx || this.muted) return;
+    const buffer = this.sfxBuffers.get(name);
+    if (!buffer) return;
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = playbackRate;
+    const g = this.ctx.createGain();
+    g.gain.value = gain;
+    source.connect(g);
+    g.connect(this.effects);
+    source.start();
   }
 
   setVolumes({ masterVolume, effectsVolume, ambienceVolume }) {
@@ -77,61 +135,78 @@ export class SoundSystem {
     if (this.master) this.master.gain.value = muted ? 0 : this.master.gain.value;
   }
 
-  /** Plays a short synthesised tone. */
-  tone({ freq = 440, duration = 0.12, type = 'sine', gain = 0.25, slideTo = null, destination }) {
-    if (!this.ctx || this.muted) return;
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
-    if (slideTo) osc.frequency.linearRampToValueAtTime(slideTo, this.ctx.currentTime + duration);
-    g.gain.setValueAtTime(gain, this.ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
-    osc.connect(g);
-    g.connect(destination || this.effects);
-    osc.start();
-    osc.stop(this.ctx.currentTime + duration);
-  }
-
   click() {
-    this.tone({ freq: 600, duration: 0.05, type: 'square', gain: 0.1 });
+    this._playSample('click');
   }
 
   place() {
-    this.tone({ freq: 220, duration: 0.15, type: 'sine', gain: 0.25, slideTo: 330 });
+    this._playSample('place');
   }
 
   roadSnap() {
-    this.tone({ freq: 500, duration: 0.06, type: 'triangle', gain: 0.15, slideTo: 560 });
+    this._playSample('roadSnap');
   }
 
   bulldoze() {
-    this.tone({ freq: 140, duration: 0.3, type: 'sawtooth', gain: 0.2, slideTo: 60 });
+    this._playSample('bulldoze');
   }
 
-  /** Coin collect chime; pitch rises with the combo count. */
+  /** Coin collect chime; pitch rises with the combo count, same as the old synthesised version. */
   coin(combo = 0) {
-    const base = 660 + Math.min(combo, 8) * 40;
-    this.tone({ freq: base, duration: 0.18, type: 'sine', gain: 0.28, slideTo: base * 1.5 });
+    this._playSample('coin', { playbackRate: 1 + Math.min(combo, 8) * 0.06 });
   }
 
   error() {
-    this.tone({ freq: 180, duration: 0.18, type: 'square', gain: 0.2, slideTo: 120 });
+    this._playSample('error');
   }
 
   fanfare() {
-    if (!this.ctx || this.muted) return;
-    [523, 659, 784, 1046].forEach((f, i) => {
-      setTimeout(() => this.tone({ freq: f, duration: 0.2, type: 'triangle', gain: 0.2 }), i * 90);
-    });
+    this._playSample('fanfare');
   }
 
   /** A longer, more triumphant fanfare for paying off a loan in full. */
   loanPaidOff() {
-    if (!this.ctx || this.muted) return;
-    [392, 523, 659, 784, 1046, 1318].forEach((f, i) => {
-      setTimeout(() => this.tone({ freq: f, duration: 0.28, type: 'triangle', gain: 0.22 }), i * 110);
-    });
+    this._playSample('loanPaidOff');
+  }
+
+  /** A tenant is evicted, by hand or in bulk for arrears. */
+  eviction() {
+    this._playSample('eviction');
+  }
+
+  /** A traffic jam clears (an edge drops back under capacity). */
+  jamResolved() {
+    this._playSample('jamResolved');
+  }
+
+  /** Generic, quiet notification pop for an informational toast with no more specific cue. */
+  toast() {
+    this._playSample('toast', { gain: 0.6 });
+  }
+
+  /** A new tenant moves into a home. */
+  tenantMoveIn() {
+    this._playSample('tenantMoveIn');
+  }
+
+  /** The weekly report becomes available. */
+  weeklyReport() {
+    this._playSample('weeklyReport');
+  }
+
+  /** Cash has just gone negative. */
+  overdrawnWarning() {
+    this._playSample('overdrawnWarning');
+  }
+
+  /** A dialog/panel opens (Settings, Accounts, Rent Manager, Inspect, etc.). */
+  dialogOpen() {
+    this._playSample('dialogOpen', { gain: 0.7 });
+  }
+
+  /** A dialog/panel closes. */
+  dialogClose() {
+    this._playSample('dialogClose', { gain: 0.7 });
   }
 }
 
