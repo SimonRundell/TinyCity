@@ -62,14 +62,29 @@ const TRADE_STATUS_LABEL = {
  * @param {(tenantId:string)=>void} props.onEvictTenant
  */
 export default function AccountsDialog({ snapshot, onClose, onTakeLoan, onRepayLoanInFull, onEvictTenant }) {
-  const { cash, population, jobs, tierName, consecutiveProfitableWeeks, jamsResolved, current, history, trade, bank, loanPackages, troubledTenants } =
-    snapshot;
+  const {
+    cash,
+    population,
+    jobs,
+    tierName,
+    consecutiveProfitableWeeks,
+    jamsResolved,
+    current,
+    history,
+    trade,
+    bank,
+    loanPackages,
+    troubledTenants,
+    allTenants,
+    migrationThisWeek,
+  } = snapshot;
 
   const incomeVsOutgoings = history.map((w) => ({ week: w.week, a: w.income + w.commerce, b: w.upkeep + (w.loanRepayment || 0) }));
   const housing = history.map((w) => ({ week: w.week, a: w.housingCapacity, b: w.housingOccupied }));
   const jobsChart = history.map((w) => ({ week: w.week, a: w.jobCapacity, b: w.jobOccupied }));
   const power = history.map((w) => ({ week: w.week, a: w.powerSupply, b: w.powerDemand }));
   const water = history.map((w) => ({ week: w.week, a: w.waterSupply, b: w.waterDemand }));
+  const migration = history.map((w) => ({ week: w.week, a: w.moveIns || 0, b: w.moveOuts || 0 }));
 
   return (
     <div
@@ -107,6 +122,11 @@ export default function AccountsDialog({ snapshot, onClose, onTakeLoan, onRepayL
             <dd>{consecutiveProfitableWeeks}</dd>
             <dt>Traffic jams resolved</dt>
             <dd>{jamsResolved}</dd>
+            <dt>Net migration (this week)</dt>
+            <dd>
+              {migrationThisWeek.net > 0 ? '+' : ''}
+              {migrationThisWeek.net} ({migrationThisWeek.moveIns} in, {migrationThisWeek.moveOuts} out)
+            </dd>
           </dl>
         </section>
 
@@ -181,6 +201,10 @@ export default function AccountsDialog({ snapshot, onClose, onTakeLoan, onRepayL
             <div>
               <h4 className="accounts__chart-title">Water</h4>
               <DualBarChart data={water} labelA="Supply" labelB="Demand" />
+            </div>
+            <div>
+              <h4 className="accounts__chart-title">Migration</h4>
+              <DualBarChart data={migration} labelA="Moved in" labelB="Moved out" />
             </div>
           </div>
         </section>
@@ -259,6 +283,42 @@ export default function AccountsDialog({ snapshot, onClose, onTakeLoan, onRepayL
                 })}
               </tbody>
             </table>
+          )}
+        </section>
+
+        <section className="accounts__section">
+          <h3 className="accounts__section-title">Who lives where</h3>
+          <p className="leaderboard__hint">
+            Every current tenant city-wide — unlike "Tenants to watch" above, this isn't just payment problems, it's the full
+            roster, for auditing who's actually here.
+          </p>
+          {allTenants.length === 0 ? (
+            <p>Nobody's moved in yet.</p>
+          ) : (
+            <div className="accounts__scroll">
+              <table className="accounts-trade">
+                <thead>
+                  <tr>
+                    <th>Tenant</th>
+                    <th>Home</th>
+                    <th>Job</th>
+                    <th>Happiness</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {allTenants.map((t) => (
+                    <tr key={t.id}>
+                      <td>
+                        {t.name} <span className="tenant-row__id">#{t.id.replace(/^t/, '')}</span>
+                      </td>
+                      <td>{t.homeName}</td>
+                      <td>{t.jobStatus}</td>
+                      <td>{t.happiness}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
 

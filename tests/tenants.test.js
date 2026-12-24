@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { World } from '../src/engine/World.js';
-import { TenantSystem } from '../src/engine/Sim/Tenants.js';
+import { TenantSystem, resyncTenantIdCounters } from '../src/engine/Sim/Tenants.js';
 import { nearestRoadToBuilding } from '../src/engine/Sim/Pathfinding.js';
 
 describe('payFactor', () => {
@@ -104,5 +104,24 @@ describe('assignJobs commuting fallback', () => {
     tenants.assignJobs(world);
 
     expect(t.commuting).toBe(false);
+  });
+});
+
+describe('resyncTenantIdCounters', () => {
+  it('stops a freshly created tenant from colliding with an id already used in a loaded save', () => {
+    // Simulates the id counter resetting on page load: build a "loaded"
+    // tenants map containing a high id the in-process counter doesn't know
+    // about, resync, then confirm the next created tenant lands above it
+    // rather than reusing (and silently overwriting) it.
+    const loaded = new Map([['t9999', { id: 't9999', homeId: 'bOld' }]]);
+    resyncTenantIdCounters(loaded);
+
+    const tenants = new TenantSystem();
+    tenants.tenants = loaded;
+    const fresh = tenants.createTenant('bNew');
+
+    expect(fresh.id).not.toBe('t9999');
+    expect(loaded.get('t9999').homeId).toBe('bOld'); // untouched, not overwritten
+    expect(Number(fresh.id.slice(1))).toBeGreaterThan(9999);
   });
 });

@@ -21,6 +21,11 @@ import {
   INTEREST_RATE_MAX,
   computeCostIndex,
   COST_INDEX_SWING,
+  computeMoveInChance,
+  MOVE_IN_CHANCE_MIN,
+  MOVE_IN_CHANCE_MAX,
+  RENT_LEVEL_MIN,
+  RENT_LEVEL_MAX,
 } from '../src/engine/Sim/Economy.js';
 
 /**
@@ -610,5 +615,60 @@ describe('recomputeHappiness cost of living', () => {
     recomputeHappiness(world, tenants, noJamTraffic, 0.7);
     expect(tenant.happiness).toBe(50 + Math.round(0.3 * 30));
     expect(tenant.moodReasons).toContain(`+${Math.round(0.3 * 30)} cost of living easing`);
+  });
+});
+
+describe('computeMoveInChance', () => {
+  it('returns 0 when there is nowhere connected/powered/watered with a free slot', () => {
+    const world = new World(24, 48);
+    world.tiles.clear();
+    expect(computeMoveInChance(world, new TenantSystem())).toBe(0);
+  });
+
+  it('returns 0 once the only connected home is already full', () => {
+    const { world, cottageId } = makeConnectedCity();
+    recomputeUtilities(world);
+    const tenants = new TenantSystem();
+    const cottage = world.buildings.get(cottageId);
+    for (let i = 0; i < buildingsById.cottage.capacity; i++) {
+      const tenant = tenants.createTenant(cottageId);
+      cottage.tenantIds.push(tenant.id);
+    }
+    expect(computeMoveInChance(world, tenants)).toBe(0);
+  });
+
+  it('scores a tenant-free city neutrally on happiness/employment, using city-wide rent for the rest', () => {
+    const { world } = makeConnectedCity();
+    recomputeUtilities(world);
+    // Standard rentLevel (1): affordability = 1 - (1 - 0.5) / (3 - 0.5) = 0.8;
+    // happiness/employment both neutral (1) with no tenants yet.
+    const expected = MOVE_IN_CHANCE_MIN + (MOVE_IN_CHANCE_MAX - MOVE_IN_CHANCE_MIN) * ((1 + 1 + 0.8) / 3);
+    expect(computeMoveInChance(world, new TenantSystem())).toBeCloseTo(expected, 10);
+  });
+
+  it('drops to the floor for a miserable, jobless, overpriced city (with a vacancy still open)', () => {
+    const { world, cottageId } = makeConnectedCity();
+    recomputeUtilities(world);
+    const cottage = world.buildings.get(cottageId);
+    cottage.rentLevel = RENT_LEVEL_MAX;
+    const tenants = new TenantSystem();
+    const miserable = tenants.createTenant(cottageId);
+    miserable.happiness = 0;
+    miserable.jobId = null;
+    cottage.tenantIds.push(miserable.id); // 1 of 2 slots filled, one still vacant
+    expect(computeMoveInChance(world, tenants)).toBeCloseTo(MOVE_IN_CHANCE_MIN, 10);
+  });
+
+  it('rises to the ceiling for a thriving, fully employed, cheap city', () => {
+    const { world, cottageId } = makeConnectedCity();
+    recomputeUtilities(world);
+    const cottage = world.buildings.get(cottageId);
+    cottage.rentLevel = RENT_LEVEL_MIN;
+    const tenants = new TenantSystem();
+    const happy = tenants.createTenant(cottageId);
+    happy.happiness = 100;
+    happy.jobId = 'job1';
+    cottage.tenantIds.push(happy.id);
+    expect(computeMoveInChance(world, tenants)).toBeCloseTo(MOVE_IN_CHANCE_MAX, 10);
   });
 });

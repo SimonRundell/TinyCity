@@ -33,6 +33,11 @@ export default function WeeklyReportDialog({ report, onClose, onOpenAccounts }) 
           </dd>
           <dt>Tenants late this week</dt>
           <dd>{report.late}</dd>
+          <dt>Net migration</dt>
+          <dd className={report.netMigration >= 0 ? 'report-grid__positive' : 'report-grid__negative'}>
+            {report.netMigration > 0 ? '+' : ''}
+            {report.netMigration} ({report.moveIns} in, {report.moveOuts} out)
+          </dd>
         </dl>
 
         <p className="report-advice">{report.problem}</p>

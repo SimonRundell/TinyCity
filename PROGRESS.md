@@ -8,11 +8,13 @@ project back up next.
 Tiny City is playable end to end: isometric 3D grid, drag-to-place roads
 and buildings, tenants who move in, get jobs, pay rent (or don't),
 traffic with pathfinding and congestion, a scripted + procedural goal
-chain, 5 city tiers, weekly reports, day/night cycle, random events, 8
-map overlays (traffic, happiness, power, water, noise, building IDs,
-tenant vacancies, job vacancies), synthesised sound plus optional looping
-background music,
-and a settings/help/debug UI. It's now a fully online game: a PHP +
+chain, 5 city tiers, weekly reports (now including net migration), day/
+night cycle, random events, 9 map overlays (traffic, happiness, power,
+water, noise, building IDs, tenant vacancies, job vacancies, who lives
+where), sample-based sound effects plus optional looping background
+music, and a settings/help HUD — including a rotating advice panel
+(tutorial tips, city stats, and ~200 joke tips the author added for fun).
+It's now a fully online game: a PHP +
 MySQL/MariaDB backend under `/api` provides accounts (JWT auth, SMTP
 password reset via PHPMailer), cloud saves and a public leaderboard —
 there is no local/offline mode, the cloud save is the only save. Each
@@ -367,18 +369,102 @@ folder, one per named event, and asked for them to be wired in.
   under test, but this confirmed the `Game.js`/`Goals.js` changes from
   earlier the same session hadn't regressed.
 
+## hi3d MCP, tenant-ID root cause, migration stats, advice panel (2026-12-24/25)
+
+Picking up the GLB asset pipeline from the `7f77a88` session, plus two
+player-reported bugs that turned out to share a root cause, plus a round of
+feature requests once the economy's actual tenant churn became visible:
+
+- **hi3d MCP server connected** (`claude mcp add --transport http hi3d
+  https://agent.hi3d.ai/mcp`, OAuth-authorized) for generating further
+  cartoon-styled GLB models in the author's own voice/session — actual
+  asset generation is paused until after 2026-12-27 (token budget); see
+  "Where to pick up next".
+- **Default tool changed from Road to Inspect** on the toolbar
+  (`App.jsx`'s `activeTool` initial state) — a one-line preference change.
+- **Fixed cars/trucks rendering as flat dark silhouettes**: hi3d's three
+  colour variants (`car`, `car-blue`, `car-yellow`) each finish loading at
+  a different time, and each one re-triggered
+  `VehicleRenderer.upgradeCar()` for *every* vehicle kind, not just the
+  one whose variant just arrived. `AssetLoader.getBakedGeometry()` cloned
+  the geometry per call but not the material, so a later upgrade disposed
+  a material a currently-rendering mesh still needed. Now clones the
+  material too, same as the geometry.
+- **Found and fixed the actual root cause of the recurring
+  "duplicate tenant in two buildings" bug class** (previously only ever
+  patched after the fact via `repairDuplicateTenantHomes`/`SaveRepair.php`):
+  `Tenants.js`'s `nextTenantId` counter is module-level state that resets
+  to 1 on every page load, never restored from a loaded save. A tenant
+  created after a reload could be handed an ID already in use, silently
+  **overwriting** that tenant's record in the map — same ID, two
+  buildings' `tenantIds`, one real debt counted twice, and the original
+  tenant quietly gone. New `resyncTenantIdCounters(tenants)`, called from
+  `Game.deserialize()`, bumps the counter past the highest ID already in
+  the loaded save so a fresh collision can no longer happen. Existing
+  affected saves still self-heal via `SaveRepair.php` on next cloud load.
+- **Move-in/move-out audit logging**: `App.jsx` diffs the live tenant map
+  against the previous tick on every `notify()`, logging `tenant.moveIn`
+  and `tenant.moveOut` (with a best-effort reason — evicted/bulldozed/
+  unknown — inferred from that tick's toasts) to
+  `api/logs/transactions-<date>.log`, regardless of *how* a tenant left
+  (eviction, bulldoze, undo) — not just the cases with a matching toast.
+- **"Who lives where"**: `Game.listAllTenants()` backs a new full-roster
+  section in Accounts (every tenant, home, job status, happiness — not
+  just payment problems, unlike "Tenants to watch"); `Game.listOccupants()`
+  backs a new "Who Lives Where" map overlay naming every tenant over their
+  home, same visual pattern as the vacancy overlays.
+- **Net migration tracking**: `weekAccumMoveIns`/`weekAccumMoveOuts` on
+  `Game`, incremented at every real population-change point (move-in,
+  both eviction paths, bulldoze, undo), rolled into weekly history and the
+  weekly report, reset each week. Surfaced in Accounts (live this-week
+  figure plus a "Moved in vs moved out" chart alongside the other
+  capacity/demand charts), the Weekly Report dialog, and the `AdvicePanel`
+  stats slide.
+- **`DebugPanel.jsx` replaced by `AdvicePanel.jsx`**, visible to every
+  player (no longer gated behind `debug: true`); the three cheat buttons
+  (+10000 cash, Skip a day, +20 tenants) were removed entirely rather than
+  relocated. Originally rotated tutorial tips once each (tracked in
+  `localStorage`) before settling into city stats/advice forever; the
+  author then added ~200 joke "useless advice" entries (`EXTRA_TIPS` in
+  `AdvicePanel.jsx`) and asked for the once-only filter to be dropped —
+  it now just cycles tip → stats → advice forever, looping back to the
+  start of the tip list once exhausted, so the jokes keep recurring.
+- Diagnostic logging added for a reported (not yet confirmed-fixed)
+  "Goal complete: Build a road" toast re-firing after a cloud load — see
+  "Where to pick up next".
+- Test suite grew to 117 (Vitest): `tests/tenants.test.js` gained a
+  collision-repro case for `resyncTenantIdCounters`; `tests/game.test.js`
+  gained cases for `listAllTenants`, `listOccupants`, and the full
+  migration-tracking/weekly-roll-up/reset cycle.
+
 ## Where to pick up next
 
+- **The goal-re-fire bug is diagnosed-but-not-confirmed-fixed**: `App.jsx`
+  now logs `goal.load` (raw vs. resolved `scriptedIndex`/`completedGoalIds`
+  at the moment a city loads from the cloud) and `goal.complete` (full
+  goal state at the exact moment any "Goal complete" toast fires) to
+  `api/logs/transactions-<date>.log`. Next time "Build a road" fires for
+  an already-completed goal, check those two log entries — they should
+  make the actual cause obvious rather than requiring more guesswork.
+- **Hi3D asset generation is paused until after 2026-12-27** (token budget).
+  The remaining procedural buildings — Flats, Tower, Market, Workshop,
+  Office, Factory, Shopping Mall, Clinic, School, Water Plant, Power Plant,
+  Depot, Fountain — are candidates for the same GLB swap already done for
+  Cottage/Terrace/Family House/Corner Shop/Supermarket/Market
+  Stall/Generator/Pump House/Park/Tree/Rock/Car/Truck (see
+  `src/engine/render/AssetLoader.js`). Confirm the existing models still
+  match the desired cartoonish favicon look before generating more.
 - The backend has been functionally tested against disposable databases
   and the author's own manual play, but has no automated PHP test suite —
   worth adding one if the API surface grows much further.
-- Only one background music track exists so far; the manifest in
-  `src/data/music.js` is ready for the author's colleague to drop more
-  into `/public/audio`.
-- The author is mid-playtest on the 2026-12-22 economy rebalance (see
-  above) — still worth checking back on whether the widened cost/rent gap,
-  commuter-job safety net, and new commercial income numbers feel right
-  now that there's more than one city to compare.
+- Three background music tracks now exist (`LoFiBeats`, `OneClearTask`,
+  `Ambient1` in `src/data/music.js`) — the manifest is ready for more
+  whenever the author's colleague makes them.
+- The author is mid-playtest on the 2026-12-22 economy rebalance — now
+  with real migration/churn visibility (Accounts' new Migration chart),
+  worth checking back on whether the widened cost/rent gap, commuter-job
+  safety net, and new commercial income numbers feel right once that data
+  builds up over a few weeks.
 - Supermarket/Shopping Mall currently use the generic shop/office-style
   procedural model (awning + windows) rather than bespoke geometry — fine
   for now, but a candidate for a visual pass if the author wants them more

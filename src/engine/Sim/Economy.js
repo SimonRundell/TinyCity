@@ -385,6 +385,50 @@ export function computeCapacityDemand(world, tenantSystem) {
   };
 }
 
+/** Bounds for the daily move-in chance (see computeMoveInChance) — a miserable, jobless, overpriced city still gets the occasional optimist, and even a thriving one isn't guaranteed a tenant every single day. */
+export const MOVE_IN_CHANCE_MIN = 0.1;
+export const MOVE_IN_CHANCE_MAX = 0.6;
+
+/**
+ * Today's chance of one new tenant attempting to move in, reflecting the
+ * city's appeal to newcomers: existing tenants' happiness, how many of
+ * them have jobs, and how affordable housing is city-wide (average
+ * `rentLevel` across every home, not just vacant ones — a reputation
+ * effect, separate from rentLevel's existing per-building weighting of
+ * *which* vacant home a mover picks in Tenants.tryMoveIn). A tenant-free
+ * city scores neutrally on happiness/employment so the very first move-in
+ * isn't blocked by having nobody yet to be happy or employed. Returns 0
+ * outright if there's nowhere connected/powered/watered with a free slot.
+ * @param {import('../World.js').World} world
+ * @param {import('./Tenants.js').TenantSystem} tenantSystem
+ */
+export function computeMoveInChance(world, tenantSystem) {
+  let vacancies = 0;
+  let housingCount = 0;
+  let rentLevelTotal = 0;
+  for (const b of world.buildings.values()) {
+    const def = buildingsById[b.buildingId];
+    if (def.category !== 'housing') continue;
+    housingCount += 1;
+    rentLevelTotal += b.rentLevel ?? 1;
+    if (b.connected && b.powered && b.watered && b.tenantIds.length < def.capacity) vacancies += 1;
+  }
+  if (vacancies === 0) return 0;
+
+  const tenants = Array.from(tenantSystem.tenants.values());
+  const population = tenants.length;
+  const avgHappiness = population ? tenants.reduce((s, t) => s + t.happiness, 0) / population : 100;
+  const employed = tenants.filter((t) => t.jobId).length;
+
+  const happinessFactor = avgHappiness / 100;
+  const employmentFactor = population ? employed / population : 1;
+  const avgRentLevel = housingCount ? rentLevelTotal / housingCount : 1;
+  const affordabilityFactor = Math.max(0, Math.min(1, 1 - (avgRentLevel - RENT_LEVEL_MIN) / (RENT_LEVEL_MAX - RENT_LEVEL_MIN)));
+
+  const appeal = Math.max(0, Math.min(1, (happinessFactor + employmentFactor + affordabilityFactor) / 3));
+  return MOVE_IN_CHANCE_MIN + (MOVE_IN_CHANCE_MAX - MOVE_IN_CHANCE_MIN) * appeal;
+}
+
 /** Bank lending rate bounds: boom (profitable) lowers it, bust (losing money) raises it. */
 export const INTEREST_RATE_MIN = 0.04;
 export const INTEREST_RATE_MAX = 0.2;

@@ -25,6 +25,27 @@ const FIRST_NAMES = [
 let nextTenantId = 1;
 let nextDueDay = 0;
 
+/**
+ * Both id counters above are module-level state, reset to their initial
+ * values on every fresh page load — but a loaded save's tenants keep their
+ * original ids. Without this, the first tenant created after a reload could
+ * collide with an id already in use (e.g. a reload right after saving with
+ * 14 tenants hands the next arrival "t1" again), silently overwriting that
+ * tenant's record in the map while their actual home building still lists
+ * the old id — the exact "tenant listed in two buildings" bug, caused fresh
+ * every time rather than inherited from an old corrupted save. Call this
+ * once right after loading a save's tenants into the map.
+ * @param {Map<string, object>} tenants
+ */
+export function resyncTenantIdCounters(tenants) {
+  let maxId = 0;
+  for (const id of tenants.keys()) {
+    const n = parseInt(id.slice(1), 10);
+    if (!Number.isNaN(n) && n > maxId) maxId = n;
+  }
+  nextTenantId = Math.max(nextTenantId, maxId + 1);
+}
+
 export class TenantSystem {
   constructor() {
     /** @type {Map<string, object>} */

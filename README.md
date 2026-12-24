@@ -2,9 +2,11 @@
 
 A small, playable, isometric 3D city-building game for the browser. Place roads and
 buildings on a tile grid, watch tiny vehicles drive between them, grow a population,
-and keep tenants happy enough to pay their rent. Everything you see — buildings,
-roads, vehicles, sky, sound — is generated procedurally in code: no downloaded
-models, textures or audio files.
+and keep tenants happy enough to pay their rent. Most of what you see is generated
+procedurally in code; a growing set of buildings, scenery and vehicles instead use
+small hi3d-generated GLB models (see `src/engine/render/AssetLoader.js`) in a
+matching cartoonish style, and sound is a mix of sampled effects and synthesised
+background ambience.
 
 **Core loop:** build roads and homes, add jobs nearby, keep tenants happy, collect
 rent as it falls due (click the coin or wait for the collector van), and grow through
@@ -25,19 +27,27 @@ the city tiers as population and happiness rise.
 - Tenant simulation: moving in, employment, happiness (with a plain-English
   breakdown), rent, late payment, arrears and eviction (per-building, or pick
   off one chronically unreliable tenant from the Accounts "Tenants to watch"
-  report). A tenant who can't find a local job but whose home reaches a
-  border stub can commute out of town instead — steady income, but always a
-  worse deal than a real local job, to keep job-building construction worth it.
+  report, or the full "Who lives where" roster of every current tenant and
+  their home/job). A tenant who can't find a local job but whose home
+  reaches a border stub can commute out of town instead — steady income,
+  but always a worse deal than a real local job, to keep job-building
+  construction worth it.
 - Visible traffic: commuters, shoppers and a rent-collector van drive the road
   network and queue up when a route is over capacity.
 - A scripted goal chain followed by weakness-driven generated goals, five city
   tiers, and a handful of random events.
-- Weekly report with a bar chart and a plain-English diagnosis of the city's
-  biggest problem.
-- Traffic / happiness / power / water / noise overlays that don't rely on colour alone.
-- Synthesised sound effects and ambience (Web Audio API, no audio files).
-- Low / Medium / High graphics presets, reduced-motion support, and a hidden
-  debug panel.
+- Weekly report with a bar chart, net migration (tenants moved in vs out), and
+  a plain-English diagnosis of the city's biggest problem.
+- Traffic / happiness / power / water / noise / building IDs / tenant
+  vacancies / job vacancies / who-lives-where overlays that don't rely on
+  colour alone.
+- Sample-based sound effects (`/public/SFX`) plus optional looping
+  background music (`/public/audio`, picked and previewed in Settings).
+- A rotating advice panel teaches new players the basics, then settles into
+  city vitals (including net migration) and a plain-English diagnosis of
+  the city's biggest problem — interspersed with a stack of joke tips for
+  fun.
+- Low / Medium / High graphics presets and reduced-motion support.
 - Rent & Rates Manager filters the building list by dwellings vs commercial,
   and down to a specific building type, before adjusting rates one at a time
   or in bulk.
@@ -249,8 +259,9 @@ Tune game balance in `src/data/`. Visual style lives in
 ## Credits and licence
 
 Released under **CC BY-NC-SA 4.0** — see [LICENSE.md](LICENSE.md). three.js,
-React, Vite, axios and PHPMailer are MIT licensed; see LICENSE.md for links. All city
-art and sound is generated in code.
+React, Vite, axios and PHPMailer are MIT licensed; see LICENSE.md for links. Most
+city art is generated in code; some buildings, scenery and vehicles instead use
+small hi3d-generated GLB models.
 
 ## Known issues and future work
 
@@ -261,12 +272,13 @@ art and sound is generated in code.
 - Overlays (traffic/happiness/power/water/noise) are deliberately simple icon
   markers rather than full heatmaps.
 - Automated tests, runnable with `npm test` ([Vitest](https://vitest.dev),
-  95 tests): pure-logic unit tests for `Sim/Economy.js` (happiness scoring,
-  rent cycle math, continuous rent decay), `Sim/Tenants.js` (pay factor,
-  commuter-job fallback), `Sim/Pathfinding.js` (shortest path and congestion
-  cost), `World.js` (including road-facing autodetection) and `Game.js`
-  (including the duplicate-tenant-home and duplicate-tenant-job repairs run
-  on load). No PHP test suite yet — the backend is checked with `php -l` and
-  manual exercising.
+  117 tests): pure-logic unit tests for `Sim/Economy.js` (happiness scoring,
+  rent cycle math, continuous rent decay, move-in appeal/chance), `Sim/Tenants.js`
+  (pay factor, commuter-job fallback, the tenant-id-collision resync),
+  `Sim/Pathfinding.js` (shortest path and congestion cost), `World.js`
+  (including road-facing autodetection) and `Game.js` (including the
+  duplicate-tenant-home/job repairs, the full tenant roster/occupancy
+  listings, and weekly migration tracking). No PHP test suite yet — the
+  backend is checked with `php -l` and manual exercising.
 - Stretch goals from `DESIGN.md` (photo mode, a bus line, a seasonal palette
   swap, gamepad support) are not implemented.

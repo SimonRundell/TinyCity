@@ -148,7 +148,13 @@ class AssetLoader {
     const geometry = found.geometry.clone();
     if (!geometry.attributes.normal) geometry.computeVertexNormals();
     geometry.applyMatrix4(found.matrixWorld);
-    return { geometry, material: found.material };
+    // Cloned like the geometry, not shared: a car/truck's colour variants
+    // each finish loading independently, re-triggering VehicleRenderer's
+    // upgradeCar()/upgradeTruck() for every kind every time one arrives.
+    // Sharing the template's material meant an earlier call's mesh got its
+    // material disposed out from under it by a later one, leaving it with
+    // no shader program — rendering as a flat dark silhouette.
+    return { geometry, material: found.material.clone() };
   }
 }
 

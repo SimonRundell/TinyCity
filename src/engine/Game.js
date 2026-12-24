@@ -7,7 +7,7 @@
 
 import { World, ROAD } from './World.js';
 import { MUSIC_TRACKS } from '../data/music.js';
-import { TenantSystem } from './Sim/Tenants.js';
+import { TenantSystem, resyncTenantIdCounters } from './Sim/Tenants.js';
 import { TrafficSystem } from './Sim/Traffic.js';
 import { nearestRoadToBuilding } from './Sim/Pathfinding.js';
 import { GoalSystem } from './Sim/Goals.js';
@@ -26,6 +26,7 @@ import {
   computeCapacityDemand,
   computeInterestRate,
   computeCostIndex,
+  computeMoveInChance,
   LOCAL_ONLY_FACTOR,
   RENT_LEVEL_MIN,
   RENT_LEVEL_MAX,
@@ -87,6 +88,8 @@ export class Game {
     this.weekAccumUpkeep = 0;
     this.weekAccumCommerce = 0;
     this.weekAccumLoanRepayment = 0;
+    this.weekAccumMoveIns = 0;
+    this.weekAccumMoveOuts = 0;
     this.snapshotDirty = true;
   }
 
@@ -154,6 +157,7 @@ export class Game {
     const b = this.world.buildings.get(buildingId);
     if (!b) return;
     const def = buildingsById[b.buildingId];
+    this.weekAccumMoveOuts += b.tenantIds.length;
     for (const tid of [...b.tenantIds]) this.tenantSystem.removeTenant(tid);
     for (const tid of b.jobTenantIds) {
       const worker = this.tenantSystem.tenants.get(tid);
@@ -195,6 +199,7 @@ export class Game {
     const idLabel = `#${buildingId.replace(/^b/, '')}`;
     const residentCount = b.tenantIds.length;
     const workerCount = b.jobTenantIds.length;
+    this.weekAccumMoveOuts += residentCount;
     for (const tid of [...b.tenantIds]) this.tenantSystem.removeTenant(tid);
     for (const tid of b.jobTenantIds) {
       const worker = this.tenantSystem.tenants.get(tid);
@@ -400,6 +405,7 @@ export class Game {
     const b = this.world.buildings.get(buildingId);
     if (!b) return;
     const evicted = b.tenantIds.filter((tid) => this.tenantSystem.tenants.get(tid)?.inArrears);
+    this.weekAccumMoveOuts += evicted.length;
     for (const tid of evicted) this.removeTenantEverywhere(tid);
     b.tenantIds = b.tenantIds.filter((id) => !evicted.includes(id));
     this.rebuildCoinBubbles();
@@ -429,6 +435,7 @@ export class Game {
     if (!tenant) return false;
     const home = this.world.buildings.get(tenant.homeId);
     if (home) home.tenantIds = home.tenantIds.filter((id) => id !== tenantId);
+    this.weekAccumMoveOuts += 1;
     this.removeTenantEverywhere(tenantId);
     this.rebuildCoinBubbles();
     this.pushToast(`${tenant.name} was evicted.`);
@@ -464,6 +471,46 @@ export class Game {
     for (const b of this.world.buildings.values()) {
       b.jobTenantIds = b.jobTenantIds.filter((tid) => this.tenantSystem.tenants.get(tid)?.jobId === b.id);
     }
+  }
+
+  /**
+   * @returns {object[]} every current tenant city-wide with their home and
+   * job status, for Accounts' full roster — unlike listTroubledTenants,
+   * this includes tenants who are all paid up, so population can actually
+   * be audited (who's here, not just who's a payment problem).
+   */
+  listAllTenants() {
+    return Array.from(this.tenantSystem.tenants.values())
+      .map((t) => {
+        const home = this.world.buildings.get(t.homeId);
+        const homeDef = home && buildingsById[home.buildingId];
+        const job = t.jobId ? this.world.buildings.get(t.jobId) : null;
+        const jobDef = job && buildingsById[job.buildingId];
+        return {
+          id: t.id,
+          name: t.name,
+          homeId: t.homeId,
+          homeName: homeDef ? `${homeDef.name} #${t.homeId.replace(/^b/, '')}` : 'Unknown home',
+          jobStatus: t.commuting ? 'Commuting' : jobDef ? `${jobDef.name} #${t.jobId.replace(/^b/, '')}` : 'Jobless',
+          happiness: Math.round(t.happiness),
+        };
+      })
+      .sort((a, b) => a.homeId.localeCompare(b.homeId, undefined, { numeric: true }) || a.name.localeCompare(b.name));
+  }
+
+  /** @returns {Array<{building:object, tenants:{id:string,name:string}[]}>} every occupied home and who lives there, for the "Who lives where" overlay. */
+  listOccupants() {
+    const out = [];
+    for (const b of this.world.buildings.values()) {
+      const def = buildingsById[b.buildingId];
+      if (def.category !== 'housing' || b.tenantIds.length === 0) continue;
+      const tenants = b.tenantIds
+        .map((tid) => this.tenantSystem.tenants.get(tid))
+        .filter(Boolean)
+        .map((t) => ({ id: t.id, name: t.name }));
+      if (tenants.length > 0) out.push({ building: b, tenants });
+    }
+    return out;
   }
 
   /**
@@ -508,6 +555,7 @@ export class Game {
     const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const idLabel = `#${home.id.replace(/^b/, '')}`;
     const rent = Math.round(def.rent * home.rentLevel);
+    this.weekAccumMoveIns += 1;
     this.pushToast(`${tenant.name} moved into ${def.name} ${idLabel} — £${rent}/week, due each ${dayNames[tenant.dueDay]}.`);
   }
 
@@ -721,7 +769,7 @@ export class Game {
 
     this.refreshUtilities();
     this.checkTradeConnections();
-    if (Math.random() < 0.35) {
+    if (Math.random() < computeMoveInChance(this.world, this.tenantSystem)) {
       const tenantId = this.tenantSystem.tryMoveIn(this.world);
       if (tenantId) this.announceMoveIn(tenantId);
     }
@@ -798,6 +846,9 @@ export class Game {
       upkeep: Math.round(this.weekAccumUpkeep),
       loanRepayment: Math.round(this.weekAccumLoanRepayment),
       net: Math.round(net),
+      moveIns: this.weekAccumMoveIns,
+      moveOuts: this.weekAccumMoveOuts,
+      netMigration: this.weekAccumMoveIns - this.weekAccumMoveOuts,
       ...computeCapacityDemand(this.world, this.tenantSystem),
     });
     if (this.weeklyHistory.length > 8) this.weeklyHistory.shift();
@@ -824,6 +875,9 @@ export class Game {
       upkeep: Math.round(this.weekAccumUpkeep),
       loanRepayment: Math.round(this.weekAccumLoanRepayment),
       net: Math.round(net),
+      moveIns: this.weekAccumMoveIns,
+      moveOuts: this.weekAccumMoveOuts,
+      netMigration: this.weekAccumMoveIns - this.weekAccumMoveOuts,
       late,
       problem: this.biggestProblem(),
       history: [...this.weeklyHistory],
@@ -832,6 +886,8 @@ export class Game {
     this.weekAccumUpkeep = 0;
     this.weekAccumCommerce = 0;
     this.weekAccumLoanRepayment = 0;
+    this.weekAccumMoveIns = 0;
+    this.weekAccumMoveOuts = 0;
   }
 
   /** @returns {object[]} every trade-dependent building (Workshop/Factory) with its live connection status and current rate, for the Accounts screen. */
@@ -870,6 +926,12 @@ export class Game {
       bank: this.getBankStatus(),
       loanPackages: this.quoteLoanPackages(),
       troubledTenants: this.listTroubledTenants(),
+      allTenants: this.listAllTenants(),
+      migrationThisWeek: {
+        moveIns: this.weekAccumMoveIns,
+        moveOuts: this.weekAccumMoveOuts,
+        net: this.weekAccumMoveIns - this.weekAccumMoveOuts,
+      },
     };
   }
 
@@ -1030,6 +1092,7 @@ export class Game {
     this.world = World.deserialize(data.world);
     this.trafficSystem = new TrafficSystem(this.world);
     this.tenantSystem.tenants = new Map(data.tenants);
+    resyncTenantIdCounters(this.tenantSystem.tenants);
     this.cash = data.cash;
     this.playerName = data.playerName || '';
     this.gameDay = data.gameDay;

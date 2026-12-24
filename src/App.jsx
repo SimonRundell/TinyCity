@@ -27,6 +27,7 @@ import GoalCard from './ui/GoalCard.jsx';
 import CoinBubbles from './ui/CoinBubbles.jsx';
 import IdOverlay from './ui/IdOverlay.jsx';
 import VacancyOverlay from './ui/VacancyOverlay.jsx';
+import OccupantOverlay from './ui/OccupantOverlay.jsx';
 import RentManagerDialog from './ui/RentManagerDialog.jsx';
 import AccountsDialog from './ui/AccountsDialog.jsx';
 import Toasts from './ui/Toasts.jsx';
@@ -34,7 +35,7 @@ import WeeklyReportDialog from './ui/WeeklyReportDialog.jsx';
 import SettingsDialog from './ui/SettingsDialog.jsx';
 import HelpDialog from './ui/HelpDialog.jsx';
 import InspectPanel from './ui/InspectPanel.jsx';
-import DebugPanel from './ui/DebugPanel.jsx';
+import AdvicePanel from './ui/AdvicePanel.jsx';
 import LoanPaidOffSplash from './ui/LoanPaidOffSplash.jsx';
 import AuthDialog from './ui/AuthDialog.jsx';
 import LeaderboardDialog from './ui/LeaderboardDialog.jsx';
@@ -172,6 +173,19 @@ export default function App() {
         try {
           const { save, name } = await cloudSaves.pull(id);
           game.deserialize(save);
+          // Diagnostic for the "Goal complete" toast reportedly re-firing after a
+          // cloud load — compares what was actually stored against what
+          // deserialize() computed from it, so a mismatch shows up in the log
+          // instead of only being guessed at.
+          events.log('goal.load', {
+            saveId: id,
+            rawScriptedIndex: save.scriptedIndex,
+            rawCompletedGoalIds: save.completedGoalIds,
+            rawGoalChainVersion: save.goalChainVersion,
+            resolvedScriptedIndex: game.goalSystem.scriptedIndex,
+            resolvedCompletedGoalIds: game.goalSystem.completedIds,
+            resolvedCurrentGoalId: game.goalSystem.current?.id,
+          });
           setCurrentSave({ id, name });
           game.setSpeed(1);
           setEverPlayed(true);
@@ -223,7 +237,7 @@ export default function App() {
   const lastActionRef = useRef(null); // for Ctrl+Z
   const hoverTileRef = useRef(null); // last tile under the pointer, for refreshing the ghost without pointer movement
 
-  const [activeTool, setActiveTool] = useState(TOOLS.ROAD);
+  const [activeTool, setActiveTool] = useState(TOOLS.INSPECT);
   const [selectedBuildingId, setSelectedBuildingId] = useState(null);
   // Manual fallback facing (0/90/180/270) for placing a building with no
   // adjacent road to autodetect from yet; null means "no manual choice made,
@@ -247,7 +261,7 @@ export default function App() {
   const [idLabels, setIdLabels] = useState([]);
   const [homeVacancyLabels, setHomeVacancyLabels] = useState([]);
   const [jobVacancyLabels, setJobVacancyLabels] = useState([]);
-  const [debugStats, setDebugStats] = useState({ fps: 0, vehicleCount: 0 });
+  const [occupantLabels, setOccupantLabels] = useState([]);
   const [canUndo, setCanUndo] = useState(false);
 
   // A generic open/close sting for any dialog/panel, driven off whether any
@@ -354,6 +368,17 @@ export default function App() {
     return out;
   });
 
+  /** Screen-projected badge listing every tenant's name over each occupied home, for the "Who lives where" overlay. */
+  const snapOccupantsRef = useRef((renderer, g) => {
+    const out = [];
+    for (const { building: b, tenants } of g.listOccupants()) {
+      const screen = renderer.worldToScreen(b.x + b.w / 2, 1.6, b.z + b.h / 2);
+      if (!screen) continue;
+      out.push({ id: b.id, x: screen.x, y: screen.y, tenants });
+    }
+    return out;
+  });
+
   // ---- Engine lifecycle -------------------------------------------------
 
   useEffect(() => {
@@ -381,7 +406,7 @@ export default function App() {
       setIdLabels(snapIdsRef.current(renderer, game));
       setHomeVacancyLabels(snapHomeVacanciesRef.current(renderer, game));
       setJobVacancyLabels(snapJobVacanciesRef.current(renderer, game));
-      setDebugStats({ fps: Math.round(1 / Math.max(0.001, loop.lastDt || 0.016)), vehicleCount: game.trafficSystem.vehicles.size });
+      setOccupantLabels(snapOccupantsRef.current(renderer, game));
     }, 100);
 
     // The cloud save is the only save there is — autosave pushes to the
@@ -409,6 +434,11 @@ export default function App() {
     // Every toast id already reacted to — pruned back down to just what's
     // still live each pass, so this can't grow for the life of the session.
     let seenToastIds = new Set(game.toasts.map((t) => t.id));
+    // Snapshot of every current tenant's name/home, diffed on every tick so
+    // arrivals and departures are logged regardless of how they happened
+    // (move-in, eviction, bulldoze, undo) — an audit trail for "who's
+    // actually living here", since population alone can't tell you that.
+    let prevTenants = new Map(Array.from(game.tenantSystem.tenants.values()).map((t) => [t.id, { name: t.name, homeId: t.homeId }]));
     const unsubscribe = game.subscribe(() => {
       if (game.tier !== prevTierRef.current) {
         prevTierRef.current = game.tier;
@@ -430,13 +460,51 @@ export default function App() {
       // tier-up and loan payoff are already covered above, so skipped here.
       for (const t of game.toasts) {
         if (seenToastIds.has(t.id)) continue;
-        if (/^Goal complete:/.test(t.text)) sound.fanfare();
-        else if (/^Evicted \d+ tenant|was evicted\.$/.test(t.text)) sound.eviction();
+        if (/^Goal complete:/.test(t.text)) {
+          sound.fanfare();
+          // Diagnostic for a reported bug where this toast re-fires for an
+          // already-completed goal after a cloud load — captures the goal
+          // state at the exact moment it fired, see goal.load above for the
+          // state right after loading.
+          events.log('goal.complete', {
+            text: t.text,
+            day: game.gameDay,
+            scriptedIndex: game.goalSystem.scriptedIndex,
+            completedGoalIds: game.goalSystem.completedIds,
+            currentGoalId: game.goalSystem.current?.id,
+          });
+        } else if (/^Evicted \d+ tenant|was evicted\.$/.test(t.text)) sound.eviction();
         else if (/ moved into /.test(t.text)) sound.tenantMoveIn();
         else if (/^Overdrawn:/.test(t.text)) sound.overdrawnWarning();
         else if (/is now connected to a trade route|lost its trade route connection|^Council grant received/.test(t.text)) sound.toast();
       }
       seenToastIds = new Set(game.toasts.map((t) => t.id));
+
+      // Move-in/move-out audit log — see prevTenants above. Reason for a
+      // departure is inferred from this same tick's toasts (best-effort;
+      // simultaneous unrelated departures in one tick are rare enough not
+      // to worry about misattributing).
+      const currentTenants = game.tenantSystem.tenants;
+      for (const t of currentTenants.values()) {
+        if (prevTenants.has(t.id)) continue;
+        const home = game.world.buildings.get(t.homeId);
+        const homeDef = home && buildingsById[home.buildingId];
+        events.log('tenant.moveIn', {
+          tenantId: t.id,
+          name: t.name,
+          homeId: t.homeId,
+          homeName: homeDef ? `${homeDef.name} #${t.homeId.replace(/^b/, '')}` : null,
+          day: game.gameDay,
+        });
+      }
+      let moveOutReason = 'unknown';
+      if (game.toasts.some((t) => /^Evicted \d+ tenant|was evicted\.$/.test(t.text))) moveOutReason = 'evicted';
+      else if (game.toasts.some((t) => /moved out when .* was bulldozed/.test(t.text))) moveOutReason = 'bulldozed';
+      for (const [id, prev] of prevTenants) {
+        if (currentTenants.has(id)) continue;
+        events.log('tenant.moveOut', { tenantId: id, name: prev.name, homeId: prev.homeId, reason: moveOutReason, day: game.gameDay });
+      }
+      prevTenants = new Map(Array.from(currentTenants.values()).map((t) => [t.id, { name: t.name, homeId: t.homeId }]));
     });
 
     return () => {
@@ -819,6 +887,7 @@ export default function App() {
       {overlay === 'ids' && <IdOverlay labels={idLabels} />}
       {overlay === 'homeVacancies' && <VacancyOverlay labels={homeVacancyLabels} kind="home" />}
       {overlay === 'jobVacancies' && <VacancyOverlay labels={jobVacancyLabels} kind="job" />}
+      {overlay === 'occupants' && <OccupantOverlay labels={occupantLabels} />}
 
       {activeTool === TOOLS.BUILD && (
         <BuildTray
@@ -965,23 +1034,7 @@ export default function App() {
 
       {showHelp && <HelpDialog onClose={() => setShowHelp(false)} />}
 
-      {game.config.debug && (
-        <DebugPanel
-          stats={debugStats}
-          onAddCash={() => {
-            game.cash += 10000;
-            game.notify();
-          }}
-          onSkipDay={() => {
-            game.runDay();
-            game.notify();
-          }}
-          onSpawnTenants={() => {
-            for (let i = 0; i < 20; i++) game.tenantSystem.tryMoveIn(game.world);
-            game.notify();
-          }}
-        />
-      )}
+      <AdvicePanel game={game} population={snap.population} cash={snap.cash} avgHappiness={snap.avgHappiness} />
         </>
       )}
     </div>

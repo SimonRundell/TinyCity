@@ -632,6 +632,19 @@ select {
   color: #fff;
 }
 
+.occupant-label {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  background: var(--colour-success);
+  color: #fff;
+  border-radius: var(--radius-sm);
+  padding: 1px var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: bold;
+  white-space: nowrap;
+  border: 1px solid #00000030;
+}
+
 /* ---- Toasts ------------------------------------------------------- */
 
 .toast-stack {
@@ -1018,6 +1031,13 @@ select {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: var(--space-4);
+}
+
+.accounts__scroll {
+  max-height: 40vh;
+  overflow-y: auto;
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-md);
 }
 
 .accounts__chart-title {
@@ -1509,6 +1529,9 @@ select {
   .loan-splash__confetti {
     display: none;
   }
+  .advice-panel__slide {
+    animation: none;
+  }
 }
 
 /* ---- Inspect panel -------------------------------------------------- */
@@ -1666,26 +1689,49 @@ select {
   justify-content: center;
 }
 
-/* ---- Debug panel ------------------------------------------------- */
+/* ---- Advice panel ------------------------------------------------- */
 
-.debug-panel {
+.advice-panel {
   position: absolute;
   bottom: calc(var(--toolbar-height) + var(--space-3));
   right: var(--space-3);
+  max-width: 260px;
   background: color-mix(in srgb, var(--colour-surface) 90%, transparent);
   border: 1px solid var(--colour-border);
   border-radius: var(--radius-md);
   padding: var(--space-3);
-  font-family: var(--font-code);
   font-size: var(--text-sm);
+  line-height: var(--line-height);
   z-index: 21;
 }
 
-.debug-panel__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  margin-top: var(--space-2);
+.advice-panel__slide {
+  animation: advice-fade-in var(--duration-base) var(--ease);
+}
+
+.advice-panel__label {
+  display: inline-block;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--colour-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: var(--space-1);
+}
+
+.advice-panel p {
+  margin: 0;
+}
+
+@keyframes advice-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* ---- Responsive breakpoints ------------------------------------------ */
