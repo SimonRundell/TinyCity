@@ -62,11 +62,15 @@ export class VehicleRenderer {
         transparent: true,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
-        // The glow plane sits just 0.01 above the road; depth-testing against
-        // the road surface at that near-zero gap flickers it in and out, so
-        // it's drawn as a pure overlay instead (it's a decal, not geometry
-        // that needs to be occluded by anything else).
-        depthTest: false,
+        // The glow plane sits just 0.01 above the road, so a plain depth
+        // test flickers it against the coplanar road surface. Keep depth
+        // testing on (so buildings still occlude it) and use a polygon
+        // offset to win the fight with the road instead of disabling the
+        // test outright.
+        depthTest: true,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+        polygonOffsetUnits: -4,
         side: THREE.DoubleSide,
       }),
       MAX_HEADLIGHTS,

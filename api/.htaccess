@@ -9,5 +9,17 @@
 # No directory listings.
 Options -Indexes
 
+# DreamHost serves PHP via FastCGI/PHP-FPM, which (unlike mod_php) does not
+# forward the Authorization header to PHP by default — Apache strips it
+# before the request reaches php-fpm. Without this, every endpoint that
+# calls Auth::requireUser() (everything except login/register) sees an
+# empty Authorization header and returns 401, even with a valid token.
+CGIPassAuth On
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTP:Authorization} ^(.*)
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+</IfModule>
+
 # Everything under /api is reached by its real filename (api/auth/login.php,
 # etc.) — no front-controller rewriting needed here.

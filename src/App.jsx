@@ -15,7 +15,7 @@ import { TOOLS, roadLineCells, buildFootprintGhost, buildBuildingGhost } from '.
 import { buildingsById } from './data/buildings.js';
 import { MUSIC_TRACKS, findMusicTrack } from './data/music.js';
 import { useGameSnapshot } from './ui/useGameSnapshot.js';
-import { auth, saves as cloudSaves, leaderboard, getToken, setToken, clearToken } from './engine/api/client.js';
+import { auth, saves as cloudSaves, leaderboard, events, getToken, setToken, clearToken } from './engine/api/client.js';
 import { assetLoader } from './engine/render/AssetLoader.js';
 
 import SplashScreen from './ui/SplashScreen.jsx';
@@ -26,6 +26,7 @@ import BuildTray from './ui/BuildTray.jsx';
 import GoalCard from './ui/GoalCard.jsx';
 import CoinBubbles from './ui/CoinBubbles.jsx';
 import IdOverlay from './ui/IdOverlay.jsx';
+import VacancyOverlay from './ui/VacancyOverlay.jsx';
 import RentManagerDialog from './ui/RentManagerDialog.jsx';
 import AccountsDialog from './ui/AccountsDialog.jsx';
 import Toasts from './ui/Toasts.jsx';
@@ -244,6 +245,8 @@ export default function App() {
   const [loanPaidOffPrincipal, setLoanPaidOffPrincipal] = useState(null);
   const [coinScreen, setCoinScreen] = useState([]);
   const [idLabels, setIdLabels] = useState([]);
+  const [homeVacancyLabels, setHomeVacancyLabels] = useState([]);
+  const [jobVacancyLabels, setJobVacancyLabels] = useState([]);
   const [debugStats, setDebugStats] = useState({ fps: 0, vehicleCount: 0 });
   const [canUndo, setCanUndo] = useState(false);
 
@@ -260,10 +263,19 @@ export default function App() {
     setLastAction(null);
   }, [game, setLastAction]);
 
+  /** Snapshot of every current coin bubble's building/amount, for the transaction log — see events.log in client.js. */
+  const snapshotBubbles = useCallback(
+    (g) => Array.from(g.coinBubbles.entries()).map(([buildingId, v]) => ({ buildingId, amount: v.amount })),
+    [],
+  );
+
   /** Collects every coin bubble at once (button or the C key), with a coin chime per building and a toast. */
   const handleCollectAll = useCallback(() => {
     const bubbleBuildings = Array.from(game.coinBubbles.keys()).map((id) => game.world.buildings.get(id));
+    const bubblesBefore = snapshotBubbles(game);
+    const cashBefore = game.cash;
     const result = game.collectAll();
+    events.log('rent.collectAll', { cashBefore, cashAfter: game.cash, result, bubblesBefore });
     if (result.count === 0) return;
     bubbleBuildings.forEach((b, i) => {
       setTimeout(() => sound.coin(i), i * 80);
@@ -271,7 +283,7 @@ export default function App() {
     });
     game.pushToast(`Collected £${result.total} from ${result.count} building(s), after a £${result.fee} handling fee.`);
     game.notify();
-  }, [game]);
+  }, [game, snapshotBubbles]);
 
   const snapCoinsRef = useRef((renderer, g) => {
     const out = [];
@@ -293,6 +305,28 @@ export default function App() {
       const screen = renderer.worldToScreen(b.x + b.w / 2, 1.6, b.z + b.h / 2);
       if (!screen) continue;
       out.push({ id: b.id, x: screen.x, y: screen.y });
+    }
+    return out;
+  });
+
+  /** Screen-projected vacancy badge over every house with a free bed, for the Tenant Vacancies overlay. */
+  const snapHomeVacanciesRef = useRef((renderer, g) => {
+    const out = [];
+    for (const { building: b, vacant } of g.listHomeVacancies()) {
+      const screen = renderer.worldToScreen(b.x + b.w / 2, 1.6, b.z + b.h / 2);
+      if (!screen) continue;
+      out.push({ id: b.id, x: screen.x, y: screen.y, vacant });
+    }
+    return out;
+  });
+
+  /** Screen-projected vacancy badge over every workplace with an open slot, for the Job Vacancies overlay. */
+  const snapJobVacanciesRef = useRef((renderer, g) => {
+    const out = [];
+    for (const { building: b, vacant } of g.listJobVacancies()) {
+      const screen = renderer.worldToScreen(b.x + b.w / 2, 1.6, b.z + b.h / 2);
+      if (!screen) continue;
+      out.push({ id: b.id, x: screen.x, y: screen.y, vacant });
     }
     return out;
   });
@@ -322,6 +356,8 @@ export default function App() {
       const bubbles = snapCoinsRef.current(renderer, game);
       setCoinScreen(bubbles);
       setIdLabels(snapIdsRef.current(renderer, game));
+      setHomeVacancyLabels(snapHomeVacanciesRef.current(renderer, game));
+      setJobVacancyLabels(snapJobVacanciesRef.current(renderer, game));
       setDebugStats({ fps: Math.round(1 / Math.max(0.001, loop.lastDt || 0.016)), vehicleCount: game.trafficSystem.vehicles.size });
     }, 100);
 
@@ -736,6 +772,8 @@ export default function App() {
       />
 
       {overlay === 'ids' && <IdOverlay labels={idLabels} />}
+      {overlay === 'homeVacancies' && <VacancyOverlay labels={homeVacancyLabels} kind="home" />}
+      {overlay === 'jobVacancies' && <VacancyOverlay labels={jobVacancyLabels} kind="job" />}
 
       {activeTool === TOOLS.BUILD && (
         <BuildTray
@@ -756,11 +794,26 @@ export default function App() {
       <CoinBubbles
         bubbles={coinScreen}
         onCollect={(id) => {
+          const building = game.world.buildings.get(id);
+          const tenantsBefore = (building?.tenantIds || []).map((tid) => {
+            const t = game.tenantSystem.tenants.get(tid);
+            return t && { tenantId: tid, homeId: t.homeId, rentOwed: t.rentOwed, rentDue: t.rentDue };
+          });
+          const bubblesBefore = snapshotBubbles(game);
+          const cashBefore = game.cash;
           const amount = game.collectCoin(id);
+          events.log('rent.collect', {
+            buildingId: id,
+            amountCollected: amount,
+            cashBefore,
+            cashAfter: game.cash,
+            tenantsBefore,
+            bubblesBefore,
+            bubblesAfter: snapshotBubbles(game),
+          });
           if (amount > 0) {
             sound.coin(game.combo);
-            const b = game.world.buildings.get(id);
-            if (b) rendererRef.current?.effects.confettiAt(b.x + b.w / 2, b.z + b.h / 2);
+            if (building) rendererRef.current?.effects.confettiAt(building.x + building.w / 2, building.z + building.h / 2);
           }
         }}
       />

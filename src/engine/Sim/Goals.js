@@ -50,6 +50,10 @@ export class GoalSystem {
   /** Evaluates the current goal against a state snapshot; advances if complete. */
   update(snapshot) {
     if (!this.current) return null;
+    // Belt-and-braces against ever re-paying a goal already banked (e.g. if
+    // `current` were ever restored to a stale value from an older save) —
+    // completedIds is the one source of truth for "already paid out".
+    if (this.completedIds.includes(this.current.id)) return null;
 
     if (this.scriptedIndex < scriptedGoals.length) {
       if (!this.current.check(snapshot)) return null;

@@ -134,6 +134,21 @@ export const saves = {
   },
 };
 
+export const events = {
+  /**
+   * Fire-and-forget diagnostic log line, appended server-side to
+   * api/logs/transactions-<date>.log — used to inspect economy bugs (e.g.
+   * a coin bubble vanishing without its rent actually being collected)
+   * after the fact. Never throws and never blocks gameplay: a logged-out
+   * player or a dropped request just means that line didn't land.
+   * @param {string} event short dotted name, e.g. 'rent.collect'
+   * @param {object} [context]
+   */
+  log(event, context = {}) {
+    http.post('/events/log.php', { event, context }).catch(() => {});
+  },
+};
+
 export const leaderboard = {
   /** @param {number} [limit] */
   async top(limit = 20) {

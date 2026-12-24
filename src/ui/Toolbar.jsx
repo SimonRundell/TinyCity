@@ -12,8 +12,13 @@ const TOOL_LABELS = [
   { id: TOOLS.INSPECT, label: 'Inspect', key: '4' },
 ];
 
-const OVERLAYS = ['none', 'traffic', 'happiness', 'power', 'water', 'noise', 'ids'];
-const OVERLAY_LABELS = { none: 'None', ids: 'Building IDs' };
+const OVERLAYS = ['none', 'traffic', 'happiness', 'power', 'water', 'noise', 'ids', 'homeVacancies', 'jobVacancies'];
+const OVERLAY_LABELS = {
+  none: 'None',
+  ids: 'Building IDs',
+  homeVacancies: 'Tenant Vacancies',
+  jobVacancies: 'Job Vacancies',
+};
 
 /**
  * @param {Object} props

@@ -604,6 +604,34 @@ select {
   white-space: nowrap;
 }
 
+.vacancy-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 14;
+}
+
+.vacancy-label {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  border-radius: var(--radius-sm);
+  padding: 1px var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: bold;
+  white-space: nowrap;
+  border: 1px solid #00000030;
+}
+
+.vacancy-label--home {
+  background: var(--colour-primary);
+  color: #fff;
+}
+
+.vacancy-label--job {
+  background: var(--colour-accent);
+  color: #fff;
+}
+
 /* ---- Toasts ------------------------------------------------------- */
 
 .toast-stack {
@@ -861,12 +889,24 @@ select {
 
 .report-grid dt {
   color: var(--colour-text-muted);
+  padding: var(--space-1) var(--space-2);
 }
 
 .report-grid dd {
   margin: 0;
   text-align: right;
   font-weight: bold;
+  padding: var(--space-1) var(--space-2);
+}
+
+.report-grid dt:nth-of-type(even) {
+  background: var(--colour-surface-raised);
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+
+.report-grid dd:nth-of-type(even) {
+  background: var(--colour-surface-raised);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 
 .report-grid__positive {
@@ -1092,6 +1132,10 @@ select {
 .accounts-trade td {
   padding: var(--space-2);
   border-bottom: 1px solid var(--colour-border);
+}
+
+.accounts-trade tbody tr:nth-child(even) {
+  background: var(--colour-surface-raised);
 }
 
 .accounts-trade__status--connected {

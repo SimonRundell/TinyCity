@@ -4,4 +4,5 @@ dist
 *.local
 api/vendor
 public/audio/*.mp3
+api/logs/*.log
 

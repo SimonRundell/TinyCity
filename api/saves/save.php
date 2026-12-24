@@ -15,6 +15,7 @@ require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../lib/Auth.php';
 require_once __DIR__ . '/../lib/Score.php';
 require_once __DIR__ . '/../lib/SaveRepair.php';
+require_once __DIR__ . '/../lib/Logger.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -40,7 +41,10 @@ if (mb_strlen($name) > 60) $name = mb_substr($name, 0, 60);
 // A stale/corrupted browser session (e.g. one running before a client-side
 // fix shipped) could otherwise push the same duplicate-reference corruption
 // right back up on every autosave — repair it here too, not just on load.
-['save' => $data] = SaveRepair::repair($body['data']);
+['save' => $data, 'changed' => $repairChanged, 'removed' => $repairRemoved] = SaveRepair::repair($body['data']);
+if ($repairChanged) {
+    Logger::log('save.repair', ['userId' => $userId, 'saveId' => $saveId, 'removed' => $repairRemoved]);
+}
 
 $db = getDb();
 $db->beginTransaction();
@@ -89,5 +93,13 @@ $upsertScore->execute([
 ]);
 
 $db->commit();
+
+Logger::log('save.push', [
+    'userId' => $userId,
+    'saveId' => $saveId,
+    'cash' => $score['cash'],
+    'population' => $score['population'],
+    'tier' => $score['tier'],
+]);
 
 echo json_encode(['ok' => true, 'id' => $saveId, 'score' => $score]);

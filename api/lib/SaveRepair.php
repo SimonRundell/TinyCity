@@ -18,12 +18,15 @@ class SaveRepair
 {
     /**
      * @param array $save decoded save JSON (Game.serialize() shape)
-     * @return array{save:array, changed:bool} the repaired save, and whether anything was actually fixed
+     * @return array{save:array, changed:bool, removed:array[]} the repaired
+     * save, whether anything was actually fixed, and — for logging — one
+     * entry per stale reference stripped: {buildingId, tenantId, list}
+     * where list is 'tenantIds' or 'jobTenantIds'.
      */
     public static function repair(array $save): array
     {
         if (!isset($save['tenants']) || !isset($save['world']['buildings'])) {
-            return ['save' => $save, 'changed' => false];
+            return ['save' => $save, 'changed' => false, 'removed' => []];
         }
 
         $tenantsById = [];
@@ -33,6 +36,7 @@ class SaveRepair
         }
 
         $changed = false;
+        $removed = [];
         foreach ($save['world']['buildings'] as &$entry) {
             $buildingId = $entry[0];
             $b = &$entry[1];
@@ -42,7 +46,12 @@ class SaveRepair
                 $b['tenantIds'] = array_values(array_filter($before, function ($tid) use ($tenantsById, $buildingId) {
                     return isset($tenantsById[$tid]) && $tenantsById[$tid]['homeId'] === $buildingId;
                 }));
-                if ($b['tenantIds'] !== $before) $changed = true;
+                if ($b['tenantIds'] !== $before) {
+                    $changed = true;
+                    foreach (array_diff($before, $b['tenantIds']) as $tid) {
+                        $removed[] = ['buildingId' => $buildingId, 'tenantId' => $tid, 'list' => 'tenantIds'];
+                    }
+                }
             }
 
             if (!empty($b['jobTenantIds'])) {
@@ -50,11 +59,16 @@ class SaveRepair
                 $b['jobTenantIds'] = array_values(array_filter($before, function ($tid) use ($tenantsById, $buildingId) {
                     return isset($tenantsById[$tid]) && $tenantsById[$tid]['jobId'] === $buildingId;
                 }));
-                if ($b['jobTenantIds'] !== $before) $changed = true;
+                if ($b['jobTenantIds'] !== $before) {
+                    $changed = true;
+                    foreach (array_diff($before, $b['jobTenantIds']) as $tid) {
+                        $removed[] = ['buildingId' => $buildingId, 'tenantId' => $tid, 'list' => 'jobTenantIds'];
+                    }
+                }
             }
         }
         unset($entry, $b);
 
-        return ['save' => $save, 'changed' => $changed];
+        return ['save' => $save, 'changed' => $changed, 'removed' => $removed];
     }
 }

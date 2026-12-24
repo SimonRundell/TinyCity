@@ -1,6 +1,6 @@
 # Tiny City — Progress
 
-Status as of 2026-12-23. Written for whoever (human or Claude) picks this
+Status as of 2026-12-24. Written for whoever (human or Claude) picks this
 project back up next.
 
 ## What's built
@@ -8,8 +8,10 @@ project back up next.
 Tiny City is playable end to end: isometric 3D grid, drag-to-place roads
 and buildings, tenants who move in, get jobs, pay rent (or don't),
 traffic with pathfinding and congestion, a scripted + procedural goal
-chain, 5 city tiers, weekly reports, day/night cycle, random events, 4
-map overlays, synthesised sound plus optional looping background music,
+chain, 5 city tiers, weekly reports, day/night cycle, random events, 8
+map overlays (traffic, happiness, power, water, noise, building IDs,
+tenant vacancies, job vacancies), synthesised sound plus optional looping
+background music,
 and a settings/help/debug UI. It's now a fully online game: a PHP +
 MySQL/MariaDB backend under `/api` provides accounts (JWT auth, SMTP
 password reset via PHPMailer), cloud saves and a public leaderboard —
@@ -267,6 +269,54 @@ online one, plus a round of player-reported fixes on top of it:
   is checked with `php -l` and functional curl tests against disposable
   databases (verification never touched the author's live database
   directly without explicit permission).
+
+## Rendering fix, vacancy overlays, backend logging, goal-chain fix (2026-12-24)
+
+A short round of playtest-reported bugs plus two new overlays:
+
+- **Headlight glow fixed to respect occlusion**: the per-vehicle headlight
+  decal (`Vehicles.js`) used `depthTest: false` to avoid flickering against
+  the near-coplanar road surface, which also meant it drew straight through
+  buildings between the car and the camera. Switched to `depthTest: true`
+  with a polygon offset instead — still wins the fight with the road, but
+  now properly hidden behind anything actually in front of it.
+- **Accounts → Performance rows zebra-striped** (`report-grid` dt/dd pairs
+  and the Trade routes/Tenants to watch tables), reusing the existing
+  `--colour-surface-raised` token so it themes correctly with no new colour
+  introduced.
+- **Duplicate-tenant repair now runs every rent day**, not just on save
+  load (`Game.js`'s `runDay()`), as a safety net in case the stale
+  tenant-reference class of bug (see 2026-12-22/23 entries above) is ever
+  re-introduced mid-session rather than only inherited from an old save.
+- **Two new overlays**: Tenant Vacancies (blue badge, "`N` free") over
+  every under-occupied home, and Job Vacancies (orange badge, "`N` open")
+  over every workplace with a free slot — `Game.listHomeVacancies()` /
+  `listJobVacancies()`, rendered via the same screen-projected,
+  click-through pattern as the existing Building IDs overlay
+  (`VacancyOverlay.jsx`).
+- **File-based transaction logging added to the PHP backend**, to
+  investigate a reported "two coin bubbles vanish when I click one"
+  symptom without guessing from code alone: `api/lib/Logger.php` appends
+  JSON lines to `api/logs/transactions-<date>.log` (directory locked down
+  with its own `Require all denied` `.htaccess`, files gitignored); the
+  client fires a `rent.collect`/`rent.collectAll` event per click via a new
+  `api/events/log.php` endpoint, capturing cash before/after and every
+  bubble's amount before/after so a duplicate-tenant reference would show
+  up directly in the log. `SaveRepair::repair()` now also reports exactly
+  which `{buildingId, tenantId, list}` it stripped, logged as `save.repair`
+  whenever an autosave actually finds and fixes one.
+- **Goal-chain bug fixed**: finishing all 10 scripted goals and then
+  reloading (continue a saved city, or relaunching) silently reset the
+  *active* goal back to goal #1 ("Build a road") every time, because
+  `Game.deserialize()`'s fallback for "scripted index past the end of the
+  array" was `|| this.goalSystem.current` — but `goalSystem` had just been
+  freshly constructed two lines above, so that fallback was always the
+  brand-new default (`scriptedGoals[0]`). Fixed to generate a proper
+  template goal instead. Also made `GoalSystem.update()` idempotent against
+  ever re-paying an already-completed goal id, and `completedIds` is now
+  actually persisted in the save (previously tracked in memory only and
+  silently dropped on every reload). Confirmed fixed by the author: saved,
+  logged out, reloaded — no road goal reappeared.
 
 ## Where to pick up next
 

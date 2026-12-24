@@ -530,6 +530,30 @@ export class Game {
     return Array.from(this.world.buildings.values()).filter((b) => b.rentLevel != null);
   }
 
+  /** @returns {Array<{building:object, vacant:number, capacity:number}>} housing buildings with at least one free bed, for the Tenant Vacancies overlay. */
+  listHomeVacancies() {
+    const out = [];
+    for (const b of this.world.buildings.values()) {
+      const def = buildingsById[b.buildingId];
+      if (def.category !== 'housing') continue;
+      const vacant = def.capacity - b.tenantIds.length;
+      if (vacant > 0) out.push({ building: b, vacant, capacity: def.capacity });
+    }
+    return out;
+  }
+
+  /** @returns {Array<{building:object, vacant:number, capacity:number}>} workplaces (jobs or utility) with at least one open slot, for the Job Vacancies overlay. */
+  listJobVacancies() {
+    const out = [];
+    for (const b of this.world.buildings.values()) {
+      const def = buildingsById[b.buildingId];
+      if (def.category !== 'jobs' && def.category !== 'utility') continue;
+      const vacant = def.capacity - b.jobTenantIds.length;
+      if (vacant > 0) out.push({ building: b, vacant, capacity: def.capacity });
+    }
+    return out;
+  }
+
   /**
    * Adjusts several housing buildings' rent by the same relative percentage
    * at once (Rent Manager's "apply to selected/all"). Each building scales
@@ -714,6 +738,14 @@ export class Game {
     accrueDailyRent(this.world, this.tenantSystem);
     ageUnpaidRent(this.tenantSystem);
     markRentDue(this.tenantSystem, this.weekDay);
+    // Stale duplicate tenant references (see repairDuplicateTenantHomes doc
+    // comment) have so far only been scrubbed on save load; running them
+    // here too, every rent day, catches any that form mid-session before
+    // they can double-count into two coin bubbles.
+    if (this.weekDay === 0) {
+      this.repairDuplicateTenantHomes();
+      this.repairDuplicateTenantJobs();
+    }
     this.rebuildCoinBubbles();
 
     if (this.weekDay === 0) this.runRentDay();
@@ -986,6 +1018,7 @@ export class Game {
       cleanProfitableWeeks: this.cleanProfitableWeeks,
       consecutiveProfitableWeeks: this.consecutiveProfitableWeeks,
       scriptedIndex: this.goalSystem.scriptedIndex,
+      completedGoalIds: this.goalSystem.completedIds,
       goalChainVersion: 2,
       settings: this.settings,
       interestRate: this.interestRate,
@@ -1014,10 +1047,18 @@ export class Game {
     this.interestRate = data.interestRate ?? computeInterestRate(this.weeklyHistory);
     this.loan = data.loan || null;
     this.goalSystem = new GoalSystem();
+    this.goalSystem.completedIds = data.completedGoalIds || [];
     // Goal chain v2 added a utilities goal at index 2; skip it for older saves.
     const oldIndex = data.scriptedIndex || 0;
     this.goalSystem.scriptedIndex = data.goalChainVersion >= 2 || oldIndex < 2 ? oldIndex : oldIndex + 1;
-    this.goalSystem.current = scriptedGoals[this.goalSystem.scriptedIndex] || this.goalSystem.current;
+    // scriptedGoals[idx] is undefined once the scripted chain is exhausted —
+    // falling back to the fresh GoalSystem's default `current` would silently
+    // reset the displayed/payable goal to "Build a road" (scriptedGoals[0])
+    // on every reload for anyone who'd already finished the chain, since
+    // that goal has no isResolved()/target to ever mark it done again.
+    this.goalSystem.current =
+      scriptedGoals[this.goalSystem.scriptedIndex] ||
+      (this.goalSystem.scriptedIndex >= scriptedGoals.length ? this.goalSystem.generateTemplateGoal(this.buildSnapshotForRules()) : this.goalSystem.current);
     if (data.settings) this.settings = { ...this.settings, ...data.settings };
     // A saved musicTrack id can go stale if a track is later renamed or
     // removed from the manifest (e.g. the colleague swaps files around) —
